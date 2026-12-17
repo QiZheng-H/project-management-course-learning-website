@@ -5,13 +5,15 @@
 ## 小组交付物
 
 - SPM-8（黄琦铮、王浩天、朱文清、朱家琦）
-  - 第二周：分工、进度与成本计划 — 见 <deliverables/SPM-8/week2/README.md>
+  - 第一次周报：生存期模型选用与范围计划 — 见 <deliverables/SPM-8/week1/README.md>
+  - 第二次周报：分工、进度与成本计划 — 见 <deliverables/SPM-8/week2/README.md>
 
 ## 目录约定
 
 ```
 deliverables/
 └── SPM-8/
+    ├── week1/     # 第一次周报（范围计划）
     └── week2/     # 第二次周报（分工、进度、成本）
 ```
 
