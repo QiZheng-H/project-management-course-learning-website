@@ -1,0 +1,25 @@
+# 自动化测试专用：独立内存 H2，不读取也不产生 data/ 下的开发数据库文件。
+spring:
+  datasource:
+    url: jdbc:h2:mem:spm_test;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  flyway:
+    enabled: true
+    locations:
+      - classpath:db/migration
+      - classpath:db/dev
+
+app:
+  security:
+    jwt:
+      secret: test-only-jwt-secret-not-for-development-or-production-0123456789
+      expiration-minutes: 30
+
+logging:
+  level:
+    root: WARN
+    com.spm: WARN
+    org.flywaydb: INFO
+    org.springframework: WARN
