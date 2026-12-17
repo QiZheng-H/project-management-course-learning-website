@@ -1,0 +1,31 @@
+{
+  "name": "spm-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SPM 在线学习平台前端骨架（D1—D3）",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "type-check": "vue-tsc --noEmit",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@element-plus/icons-vue": "2.3.2",
+    "axios": "1.7.9",
+    "element-plus": "2.9.11",
+    "pinia": "2.3.1",
+    "vue": "3.5.47",
+    "vue-router": "4.6.5"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.5",
+    "@vitejs/plugin-vue": "5.2.4",
+    "typescript": "5.7.3",
+    "vite": "6.4.6",
+    "vue-tsc": "2.2.12"
+  }
+}

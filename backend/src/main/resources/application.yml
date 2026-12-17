@@ -1,0 +1,81 @@
+server:
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force-response: true
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+    include-exception: false
+    whitelabel:
+      enabled: false
+
+spring:
+  application:
+    name: spm-backend
+  profiles:
+    default: dev
+  datasource:
+    driver-class-name: org.h2.Driver
+    hikari:
+      pool-name: spm-hikari
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 10000
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+  jackson:
+    time-zone: Asia/Shanghai
+  web:
+    resources:
+      add-mappings: true
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+  paths-to-match: /api/**
+  packages-to-scan: com.spm.auth.controller
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+info:
+  app:
+    name: SPM 在线学习平台后端
+    stage: D1—D3 可运行骨架
+    implementation: 仅健康检查与认证纵切已实现
+
+app:
+  security:
+    jwt:
+      secret: ${SPM_JWT_SECRET}
+      expiration-minutes: ${SPM_JWT_TTL_MINUTES:120}
+
+logging:
+  level:
+    root: INFO
+    com.spm: INFO
+    org.springframework.security: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%X{traceId:-no-request-id}] [%thread] %logger{36} - %msg%n"

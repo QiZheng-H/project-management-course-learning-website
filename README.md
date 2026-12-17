@@ -1,20 +1,267 @@
-# project-management-course-learning-website
+# SPM 在线学习网站
 
-《项目管理与过程实践》课程项目「软件项目管理在线学习网站（SPM）」的过程材料仓库。
+> 软件项目管理在线学习网站（Software Project Management Online Learning Website）  
+> 《项目管理与过程实践》课程项目 · **SPM-8**
 
-## 小组交付物
+## 项目状态
 
-- SPM-8（黄琦铮、王浩天、朱文清、朱家琦）
-  - 第一次周报：生存期模型选用与范围计划 — 见 <deliverables/SPM-8/week1/README.md>
-  - 第二次周报：分工、进度与成本计划 — 见 <deliverables/SPM-8/week2/README.md>
+| 项目 | 当前情况 |
+|:---|:---|
+| 当前阶段 | 技术奠基与预研收口（D1—D4）；尚未开始 M1 业务功能 |
+| 管理基线 | 已完成第一次周报、第二次周报、项目启动会纪要与技术路线决议 v1.2，并取得教师对 R04、R05、R10、R11 的需求确认 |
+| 应用代码 | **D3 可运行骨架已通过技术自检**：[D3 自检记录](docs/acceptance/D3-self-check.md) 复测后端 27 个测试、前端类型检查/构建与临时 H2 文件上的真实登录、权限、重启持久化；`backend/`（Spring Boot 3 + Spring Security 6 + JWT + BCrypt + MyBatis-Plus + Flyway + H2 文件数据库）与 `frontend/`（Vue 3 + TypeScript + Vite + Element Plus + Router + Pinia + Axios）仍只实现认证纵切与公共底座，其余接口为 **M1 待实现**。**D4 只做预研，不改业务代码** |
+| D4 预研结论 | **已完成真实转换与渲染**：[LibreOffice 预览预研](docs/research/D4-LibreOffice预览预研.md)。实测 LibreOffice `26.2.4.2`：`.docx`、`.pptx` 可转为可读静态 PDF；`.doc`、`.ppt` 仅 LibreOffice 往返样例，**部分支持**并有退化，真实 MS Office 旧文件待验证；Markdown 路线为 `markdown-it` + `DOMPurify`，本轮只确认路线、未实现页面。后端集成、字体/部署与 Q-01 建议见报告；Linux/Docker 未实测，不能用下载替代在线预览验收 |
+| 下一里程碑 | **M1（D14）**：演示核心业务闭环；**M2（D28）**：全部功能完成、部署并验收 |
+| 团队与周期 | 4 人 · 28 天 · 2 个 14 天冲刺 · 以敏捷为主、预测为辅的混合型生存期模型 |
 
-## 目录约定
+## 项目简介
 
+SPM 是一个面向课程教学的 B/S 在线学习网站，分为学员端和教师端：
+
+- **学员端**：课程浏览（课程介绍、课程内容、教学团队）、用户账户、选课、资源区、在线测试、留言板、公告栏。
+- **教师端**：登录与权限、课程内容编辑、资源与公告管理、题库维护与批量导入、按比例组卷、批改与手动打分（简答题必须教师批改）、小测验成绩确认发布与查询。
+- **服务端**：用户与权限服务、课程与资源服务、测试与成绩服务、文件转换与预览服务。
+- **范围外**：移动端 App、实时直播与音视频点播、在线支付与第三方平台对接、学情大数据分析；退选课与成绩邮件通知已裁剪；成绩只做小测验，**不做期末成绩与预警功能**。
+
+项目的范围、进度与成本基线见[第二周周报（分工、进度与成本计划）](<deliverables/SPM-8/week2/SPM-8 第二周周报（分工、进度与成本计划）.pdf>)；教师 2026-12-17 对 R04、R05、R10、R11 的确认结果见[需求确认记录](<deliverables/SPM-8/requirements/SPM-8 需求确认记录.md>)，与早期周报的待定表述不一致时以该记录为准。
+
+## 团队与分工
+
+| 成员 | 角色 | 主责范围 |
+|:---|:---|:---|
+| 黄琦铮 | 项目经理／产品与文档负责人 | 范围、进度、成本与文档；学员端课程浏览、选课、留言板、公告栏；组织评审与验收 |
+| 王浩天 | 技术负责人／后端与数据 | 架构与接口规范、数据库、用户与权限服务、文件转换与预览服务；学员端账户与资源区 |
+| 朱文清 | 教师端负责人／全栈 | 教师端登录权限、课程内容编辑、资源公告管理、题库维护与组卷、批改；课程与资源服务 |
+| 朱家琦 | 测试与部署负责人／全栈 | 学员端在线测试、小测验成绩管理、测试与成绩服务、部署运维；执行系统测试并记录缺陷 |
+
+> 每个工作包只有一个主责人；接口联调、交叉测试和验收演示由全员参与。完整分工见[项目启动会纪要暨技术路线决议](<deliverables/SPM-8/kickoff/SPM-8 项目启动会纪要暨技术路线决议.md>)。
+
+## 技术路线
+
+| 层面 | 选型 |
+|:---|:---|
+| 架构 | B/S 前后端分离；Vue 3 单页应用 + Spring Boot 模块化单体 + H2 嵌入式文件数据库；不做微服务、不设独立数据库服务 |
+| 前端 | Vue 3 + TypeScript + Vite + Element Plus + Vue Router + Pinia + Axios |
+| 后端 | Java 17 LTS + Spring Boot 3 + Maven + MyBatis-Plus + Spring Security + JWT + Flyway + SpringDoc OpenAPI 3 |
+| 数据库 | H2 2.x 嵌入式文件模式，随后端进程启动、单文件持久化；无需安装或单独启动，表结构由 Flyway 迁移脚本版本化管理 |
+| 文件与预览 | 服务器本地持久化目录存文件；LibreOffice Headless 将 Office 文档转 PDF；`pdfjs-dist` 预览；Markdown 经 `DOMPurify` 净化后渲染 |
+| 部署与运维 | 单台 Linux 服务器 + Nginx + Docker Compose（内嵌 H2，无数据库容器）；生产环境 HTTPS；H2 数据文件与上传目录每日备份 |
+
+技术路线的完整依据、模块边界、接口与安全约定见[项目启动会纪要暨技术路线决议 v1.2](<deliverables/SPM-8/kickoff/SPM-8 项目启动会纪要暨技术路线决议.md>)。
+
+## 目录结构
+
+```text
+.
+├── frontend/                  # Vue 3 + TypeScript + Vite 单页应用骨架（登录、角色工作台、403/404）
+├── backend/                   # Spring Boot 3 模块化单体骨架（认证纵切、Flyway、H2 文件库、测试）
+├── deploy/                    # 本地环境变量模板；完整容器编排与 Nginx 配置计划于 W3 补齐
+├── tools/preview-spike/       # D4 可复现样例生成、转换与健壮性实验脚本及小型合成样例（不是 M1 业务代码）
+├── docs/                      # 工程文档
+│   ├── api/                   # OpenAPI 3 接口契约 v1（3 个已实现接口 + 27 个 M1 待实现操作）
+│   ├── acceptance/            # D3 技术自检记录
+│   ├── database/              # M1 核心 ER 图、表清单、状态机与迁移说明
+│   ├── research/              # D4 资源在线预览预研报告及 5 张精选渲染证据图
+│   └── README.md              # 工程文档导航
+├── deliverables/              # 课程过程交付物（按组别、周次归档）
+│   └── SPM-8/
+│       ├── kickoff/           # 项目启动会纪要、技术路线决议
+│       ├── requirements/      # 教师需求确认记录与需求基线
+│       ├── week1/             # 第一次周报：生存期模型与范围计划
+│       └── week2/             # 第二次周报：分工、进度与成本计划
+├── .editorconfig              # 编辑器编码与缩进约定
+├── .gitattributes             # 文本换行与二进制文件约定
+├── .gitignore                 # 忽略依赖、构建产物、密钥与运行数据
+└── README.md                  # 项目总览（本文件）
 ```
-deliverables/
-└── SPM-8/
-    ├── week1/     # 第一次周报（范围计划）
-    └── week2/     # 第二次周报（分工、进度、成本）
+
+> 运行后会在仓库根目录自动生成 `data/spm.mv.db`（H2 嵌入式文件数据库）；`data/`、`*.mv.db`、`*.trace.db` 与 `*.lock.db` 均不入库。
+
+各工程目录的职责与约定见：[前端说明](<frontend/README.md>) · [后端说明](<backend/README.md>) · [部署说明](<deploy/README.md>) · [工程文档导航](<docs/README.md>)。
+
+## 文档导航
+
+| 文档 | 内容 |
+|:---|:---|
+| [SPM-8 需求确认记录 v1.0](<deliverables/SPM-8/requirements/SPM-8 需求确认记录.md>) | R04、R05、R10、R11 的教师确认结论、对设计与验收的影响、仍需细化的参数 |
+| [项目启动会纪要暨技术路线决议 v1.2](<deliverables/SPM-8/kickoff/SPM-8 项目启动会纪要暨技术路线决议.md>) | 启动会决议、分工与工作量确认、已确认需求口径、技术路线（H2 嵌入式数据库）、架构与模块边界、协作规则、D1—D4 首批行动、风险清单 |
+| [第一次周报（润色版）](<deliverables/SPM-8/week1/SPM-8 第一周周报（润色版）.pdf>) | 生存期模型选用、需求清单、WBS 与范围基准；另见[材料目录](<deliverables/SPM-8/week1/README.md>) |
+| [第二次周报（分工、进度与成本计划）](<deliverables/SPM-8/week2/SPM-8 第二周周报（分工、进度与成本计划）.pdf>) | 四人分工、26 个工作包、M1/M2 冲刺计划、成本估算、预算与挣值控制；另见[材料目录](<deliverables/SPM-8/week2/README.md>) |
+| [成本计划与挣值跟踪表](<deliverables/SPM-8/week2/SPM-8 成本计划与挣值跟踪表.xlsx>) | 成本估算、成本预算、挣值跟踪、使用说明 |
+| [D3 技术自检记录](docs/acceptance/D3-self-check.md) | 2026-12-17 复测：后端 27 个测试、前端类型检查与构建、临时 H2 文件真实登录/权限/重启持久化、运行时 3 个认证路径；非教师验收签字 |
+| [D4 LibreOffice 预览预研报告](docs/research/D4-LibreOffice预览预研.md) | 真实转换矩阵（退出码、首轮/重复耗时、页数、PDF 大小、保真度）、失败/并发/超时证据、部署依赖与 M2 集成建议、Q-01 回答建议 |
+| [API 契约 v1](docs/api/openapi-v1.yaml) | 30 个操作：3 个 D3 已实现、27 个 M1 待实现；统一响应、鉴权、分页、错误码、评分/发布规则与示例 |
+| [ER 图与数据基线](docs/database/ER.md) | Mermaid `erDiagram`、19 张业务表说明、成绩状态机、组卷比例与导入结构、迁移与边界 |
+| [工程文档导航](<docs/README.md>) | 工程文档索引与编写约定 |
+
+## 快速开始
+
+> **当前可用范围：D3 可运行骨架。** 本地只需 **JDK 17** 与 **Node.js 20+（含 npm）**。H2 2.x 是后端依赖、随进程自动启动并写入仓库根目录 `data/`，**无需安装 MySQL/H2、无需 Docker、无需启动数据库容器、无需手动建库**。启动顺序为：后端（首次自动执行 Flyway）→ 前端。
+
+### 1. 检查环境
+
+Windows PowerShell：
+
+```powershell
+# 在仓库根目录执行；若默认 java 不是 17，请将 JAVA_HOME 指向本机 JDK 17（Maven Wrapper 以 JAVA_HOME 为准）
+$env:JAVA_HOME = 'C:\Program Files\Java\jdk-17'
+& "$env:JAVA_HOME\bin\java.exe" -version
+Set-Location backend
+.\mvnw.cmd -version
+Set-Location ..
+node --version   # 需要 v20 或更高
+npm --version
 ```
 
-后续周次的交付物按 `deliverables/<组别>/week<N>/` 继续归档。
+通用命令（Linux／macOS，JDK 17 与 Node.js 20+ 已安装并在 PATH 中）：
+
+```bash
+java -version
+cd backend && sh ./mvnw -version && cd ..
+node --version && npm --version
+```
+
+> 本机若没有全局 `mvn` 不影响启动；项目已包含 Maven Wrapper（Maven 3.9.9），首次运行会自动准备该 Maven 版本。
+
+### 2. 准备本地开发环境变量
+
+Windows PowerShell：
+
+```powershell
+Copy-Item deploy\.env.example deploy\.env
+# 建议编辑 deploy/.env，至少把 SPM_JWT_SECRET 与 SPM_DB_PASSWORD 换成自己的本地随机值
+```
+
+通用命令：
+
+```bash
+cp deploy/.env.example deploy/.env
+```
+
+- `deploy/.env` 仅用于本地开发/演示，已被 `.gitignore` 忽略，**不要提交**。`deploy/.env.example` 中的值只是本地占位，不是生产密钥。
+- 以 `dev` 配置从 `backend/` 或仓库根目录启动时，后端会自动读取 `../deploy/.env` 或 `./deploy/.env`；也可以不创建文件，直接通过操作系统环境变量注入同名变量（环境变量优先）。
+- `SPM_JWT_SECRET` 至少 32 字节；`SPM_DB_PATH=./data/spm` 的相对路径按**仓库根目录**解析；`SPM_DB_USERNAME`、`SPM_DB_PASSWORD` 是本地 H2 文件库的账号/口令，重启须保持一致。`SPM_STORAGE_ROOT` 是后续资源模块的配置占位，本轮不执行上传。
+
+### 3. 启动后端（终端 A，先启动）
+
+Windows PowerShell：
+
+```powershell
+Set-Location backend
+.\mvnw.cmd spring-boot:run
+```
+
+通用命令：
+
+```bash
+cd backend
+sh ./mvnw spring-boot:run
+```
+
+首次启动会自动创建 `data/spm.mv.db` 并执行 Flyway：`V1__init.sql`（19 张业务表与角色字典）→ `V2__dev_seed.sql`（仅 dev/test 的演示账号）。日志出现 `Started SpmApplication`、`Successfully applied 2 migrations` 即就绪。**启动命令需在 `backend/` 目录执行**（或通过环境变量显式提供全部配置）。
+
+### 4. 启动前端（终端 B）
+
+Windows PowerShell 与通用命令相同（在仓库根目录的新终端中执行）：
+
+```powershell
+Set-Location frontend
+npm install
+npm run dev
+```
+
+开发服务器固定使用 `5173` 端口，并把 `/api` 代理到 `http://localhost:8080`；前端代码不硬编码后端物理地址或密钥。构建与类型检查：
+
+```powershell
+npm run type-check
+npm run build
+```
+
+### 5. 访问地址、端口与演示账号
+
+| 服务／入口 | 地址或端口 |
+|:---|:---|
+| 前端登录页 | `http://localhost:5173/login` |
+| 前端开发服务器 | `http://localhost:5173`（Vite，端口 `5173`） |
+| 后端 API | `http://localhost:8080`（端口 `8080`） |
+| Actuator 健康检查 | `http://localhost:8080/actuator/health`（公开，返回 `{"status":"UP"}`） |
+| Swagger UI | `http://localhost:8080/swagger-ui.html`（只展示已实现的 3 个认证接口） |
+| OpenAPI JSON（运行时） | `http://localhost:8080/v3/api-docs` |
+| H2 文件数据库 | 仓库根目录 `data/spm.mv.db`；**嵌入式，无独立端口、无管理页面** |
+
+仅用于本地开发/演示的种子账号（密码在数据库中只存 BCrypt 哈希；**生产配置不加载演示种子**）：
+
+| 用户名 | 明文演示密码 | 角色 | 登录后入口 |
+|:---|:---|:---|:---|
+| `student01` | `Student@123` | `STUDENT` | `/student` 学员工作台 |
+| `teacher01` | `Teacher@123` | `TEACHER` | `/teacher` 教师工作台 |
+| `admin01` | `Admin@123` | `ADMIN` | `/admin` 管理员工作台 |
+
+### 6. 验证步骤
+
+**页面演示：**
+
+1. 打开 `http://localhost:5173/login`，用 `student01 / Student@123` 登录：应进入 `/student`，工作台显示真实用户名 `student01`、角色 `STUDENT` 和“已通过 `GET /api/v1/auth/me` 校验”。
+2. 按 `F5` 刷新：`sessionStorage` 中的令牌仍有效，路由守卫经 `/auth/me` 校验后仍显示同一学员与角色。
+3. 点击“退出登录”回到 `/login`；此时直接访问 `http://localhost:5173/student` 应被路由守卫拦截并跳回登录页。再用 `teacher01 / Teacher@123` 登录，应进入 `/teacher` 教师工作台并显示 `TEACHER`。
+4. 已登录学员直接访问 `/teacher` 会进入 `403` 页面；访问不存在的路径显示 `404` 页面。
+5. 观察工作台“后续业务能力”区域：课程、选课、题库、组卷、测验、批改与成绩均明确标注“M1 待实现”，没有假数据，也不应在当前版本调用。
+
+**接口快速验证（Windows PowerShell，先保持后端运行）：**
+
+```powershell
+(Invoke-RestMethod -Uri 'http://localhost:8080/actuator/health').status
+
+$login = Invoke-RestMethod -Method Post -Uri 'http://localhost:8080/api/v1/auth/login' `
+  -ContentType 'application/json' `
+  -Body '{"username":"student01","password":"Student@123"}'
+$token = $login.data.token
+
+$me = Invoke-RestMethod -Uri 'http://localhost:8080/api/v1/auth/me' `
+  -Headers @{ Authorization = "Bearer $token" }
+$me.data | ConvertTo-Json -Depth 4
+
+try { Invoke-RestMethod -Uri 'http://localhost:8080/api/v1/auth/me' } catch { "未登录 -> HTTP $([int]$_.Exception.Response.StatusCode)" }
+try { Invoke-RestMethod -Uri 'http://localhost:8080/api/v1/auth/admin/access-check' -Headers @{ Authorization = "Bearer $token" } } catch { "学员访问管理员探针 -> HTTP $([int]$_.Exception.Response.StatusCode)" }
+```
+
+期望结果：健康检查 `UP`；登录返回 `code=0` 与 `token`；`/auth/me` 返回 `student01`、`演示学员`、`roles=["STUDENT"]`；未登录访问返回 `401`，学员访问 ADMIN 探针返回 `403`。
+
+**持久化验证：**
+
+1. 用任一演示账号登录成功后，在终端 A 按 `Ctrl+C` 停止后端，再执行 `.\mvnw.cmd spring-boot:run` 重启。
+2. 重启时应看到 Flyway 校验已应用的迁移（`Schema ... is up to date`，不会重复建表或重复写入账号）；再次用同一账号登录仍成功，说明使用的是同一个 `data/spm.mv.db` 文件。
+3. 后端自动化测试使用独立内存库 `jdbc:h2:mem:spm_test`，不会读写该开发数据文件。
+
+### 7. 常见问题
+
+- **`java -version` 显示 1.8，但已安装 JDK 17**：Maven Wrapper 以 `JAVA_HOME` 为准。将当前 PowerShell 的 `$env:JAVA_HOME` 指向 JDK 17 安装目录，再用 `.\mvnw.cmd -version` 确认 `Java version: 17.x`。
+- **启动报缺少 `SPM_JWT_SECRET` 或 `SPM_DB_USERNAME`**：未准备 `deploy/.env`，或从错误目录启动且没有导出环境变量。先执行 `Copy-Item deploy\.env.example deploy\.env`，再从 `backend/` 启动；`SPM_JWT_SECRET` 至少 32 字节。
+- **提示 H2 文件被占用 / 无法打开数据库文件**：同一份 `data/spm.mv.db` 只允许一个后端进程打开。关闭重复的后端进程，不要同时启动两个 `spring-boot:run`。
+- **端口被占用**：`8080` 被占用时先确认占用进程归属；若不能释放，可参考下一条临时改用其它端口。`5173` 被占用时 Vite 会因 `strictPort` 直接报错，请释放端口。H2 不占用任何端口。
+- **确需临时改用其它后端端口**：默认端口和代理目标仍为 `8080`。仅本地排障时可在启动后端的终端设置 `$env:SERVER_PORT='8081'`，并在启动前端的终端设置 `$env:SPM_DEV_PROXY_TARGET='http://localhost:8081'`（详见 [前端说明](frontend/README.md)）；不要同时启动两个后端打开同一个 H2 文件。
+- **前端提示“无法连接服务”**：确认后端已启动且 `http://localhost:8080/actuator/health` 返回 `UP`；开发环境的 `/api` 代理只在 `npm run dev` 时生效，重启一次前端开发服务器。
+- **为什么 Swagger 只有认证接口**：本轮只编码实现了健康检查、登录、当前用户和管理员权限探针。M1 其余接口仅完成契约，全部在契约和标签中标为“M1 待实现”，不在运行时 Swagger 中冒充已实现。
+- **重置本地演示数据**：仅本地开发可先停止后端，再删除 `data/spm.mv.db`（或 `SPM_DB_PATH` 指向的文件），重新启动后端即可由 Flyway 自动重建；不要删除或提交他人的数据。
+
+## 里程碑与当前任务
+
+| 时间 | 里程碑／任务 | 完成标志 |
+|:---|:---|:---|
+| D1—D3 | 技术奠基：范围口径与需求确认结果纳入基线、OpenAPI v1、E-R 图、数据库迁移、可运行骨架 | 新人照 README 能启动前后端并连上数据库；演示账号登录鉴权链路贯通 |
+| D4 | 资源预览技术预研 | 逐格式给出 Word、PPT 经 LibreOffice 转 PDF 的可行性、限制和实现方案，确保 Word、PPT、Markdown 均支持在线预览 |
+| D1—D14 | 第 1 冲刺 → **M1** | 现场演示“注册登录 → 浏览课程 → 选课 → 教师建题组卷（批量导入、按比例组卷）→ 学员答题 → 选择题自动评分 → 教师确认发布成绩 → 学员查询成绩”核心闭环 |
+| D15—D28 | 第 2 冲刺 → **M2** | 完成全部工作包与已确认需求（含资源在线预览、简答题人工批改、小测验成绩管理），核心功能用例覆盖率 ≥80%，域名可访问、备份可恢复、验收归档 |
+
+首批行动的主责人、截止时间和产出见技术路线决议 6.2 节（A-01—A-08）。
+
+## 协作约定
+
+- **接口先行**：`docs/api/openapi-v1.yaml` 是接口契约的唯一事实来源；接口变更提前 1 天公告并同步改文档。
+- **分工负责**：每个工作包只有一个主责人；主责人对验收负责，协办人参与评审、联调和交叉测试。
+- **节奏固定**：每天 10 分钟站会（昨天完成、今天计划、阻塞）；每周日 30 分钟周会，周报周日 24:00 前提交。
+- **工时透明**：从 D1 起，每人每天按 WBS 编号记录实际人时，周日汇总到共享台账。
+- **先评审再合并**：`main` 保持可运行；功能分支命名 `feat/<WBS>-<short-desc>`，合并前至少 1 人评审。
+- **变更受控**：第 2 冲刺起不接受新增功能；技术路线在 D3 骨架验收后冻结，变更须经组会并更新文档版本。
+
+详细规则见[技术路线决议第五章](<deliverables/SPM-8/kickoff/SPM-8 项目启动会纪要暨技术路线决议.md>)。

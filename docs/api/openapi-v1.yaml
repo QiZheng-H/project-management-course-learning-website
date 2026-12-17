@@ -1,0 +1,3398 @@
+openapi: 3.0.3
+info:
+  title: SPM 在线学习平台 API
+  version: 1.0.0
+  description: |
+    SPM-8 项目 M1 P0 接口契约 v1，依据《SPM-8 需求确认记录 v1.0》与技术路线决议 v1.2 编制。
+
+    ## 实现状态（必须与代码一致）
+    - **D3 已实现**：`POST /api/v1/auth/login`、`GET /api/v1/auth/me` 与管理员方法级权限探针 `GET /api/v1/auth/admin/access-check`。
+      当前运行中的 Swagger 只展示这三个已注册接口；Actuator 健康检查 `GET /actuator/health` 已实现但不属于 `/api/v1` 业务契约层，返回 `{"status":"UP"}`，不套用业务统一响应体。
+    - **M1 待实现**：其余路径均带 `x-implementation-status: pending-m1`，所属标签含“M1 待实现”。它们只是 D3 冻结的接口契约，**当前不可调用，不应被前端当作已上线接口**。
+    - 本契约不包含期末成绩、加权总评、预警、资源上传、文件转换或在线预览接口；R04 与 M2 能力另行补充版本。
+
+    ## 统一约定
+    - 除登录与健康检查外，所有接口都要求 `Authorization: Bearer <JWT>`。未登录、过期或无效令牌返回 HTTP 401；已登录但角色或数据范围不允许返回 HTTP 403（详见各操作 `x-required-roles` 与说明）。
+    - HTTP 状态码表达错误类别，同时响应体仍为统一结构：`{"code": 0, "message": "success", "data": {...}}`。失败时 `data` 为 `null`、`code` 为非零业务码、`message` 为安全的用户提示，绝不返回堆栈、SQL 或内部异常文本。
+    - 列表统一分页：`data = {records, total, page, size}`；`page` 从 1 开始，`size` 默认 10、最大 100。`total` 为满足条件的总记录数。
+    - 时间使用 `Asia/Shanghai`（UTC+8）的 ISO 8601 日期时间字符串，例如 `2026-12-17T15:30:00+08:00`。数据库时间列为 `TIMESTAMP`，接口不得传本地时区不清楚的无偏移字符串。
+    - 分值为十进制数，对应数据库 `DECIMAL(8,2)`，最多两位小数；不涉及期末加权汇总、四舍五入规则扩展。选择题自动评分；简答题只能由教师人工给分。成绩只有教师确认发布后学员本人可查。
+    - 响应头 `X-Request-Id` 为本次请求追踪标识，可在后端日志中定位问题，不写入统一响应体。
+
+    ## 错误码
+    | code | HTTP | 含义 |
+    |---:|---:|:---|
+    | 0 | 200/201 | success |
+    | 40001 | 400 | 参数校验失败（字段必填、长度、范围或条件约束不满足） |
+    | 40002 | 400 | 请求体缺失、JSON 格式错误或参数类型错误 |
+    | 40101 | 401 | 未登录、令牌缺失、过期、签名无效或账号不可用 |
+    | 40102 | 401 | 登录失败：用户名或密码错误（不区分账号是否存在） |
+    | 40301 | 403 | 已登录但角色、课程归属或数据归属不允许 |
+    | 40401 | 404 | 资源不存在，或按数据范围不可见（不泄露资源是否存在） |
+    | 40501 | 405 | HTTP 方法不支持 |
+    | 40901 | 409 | 资源状态冲突（重复选课、状态机不允许、重复提交后的冲突等） |
+    | 41501 | 415 | Content-Type 不支持 |
+    | 42201 | 422 | 业务规则校验失败（比例无解、题目/分值不满足约束、试卷或测验不可操作等） |
+    | 50001 | 500 | 系统异常（仅返回通用提示，详情只记录在服务端日志） |
+
+    > 除登录失败固定为 `40102` 外，401 通常为 `40101`；详细错误以实际 `code` 为准。M1 待实现接口的扩展错误码在编码实现时必须同步更新本表与后端枚举。
+  x-contract-baseline: M1 P0 v1
+servers:
+  - url: /
+    description: 同源 API（本地开发浏览器通过 Vite 将 /api 代理到 http://localhost:8080；在线调试时使用当前后端服务地址）
+security:
+  - bearerAuth: []
+tags:
+  - name: 认证与账户（D3 已实现）
+    description: D3 已实现并注册的登录、当前用户与管理员方法级权限探针。
+  - name: 课程与选课（M1 待实现）
+    description: M1 待实现：课程浏览、选课与我的选课。当前代码未注册这些路径。
+  - name: 教师课程内容（M1 待实现）
+    description: M1 待实现：教师创建/编辑课程、维护章节与教学团队。当前代码未注册这些路径。
+  - name: 题库与组卷（M1 待实现）
+    description: M1 待实现：题库维护、按模板批量导入并逐行校验、按比例约束组卷。当前代码未注册这些路径。
+  - name: 在线测验与答卷（M1 待实现）
+    description: M1 待实现：教师管理在线小测验，学员开始/继续答题并交卷；仅选择题自动评分，简答题进入待批改。当前代码未注册这些路径。
+  - name: 教师批改与成绩发布（M1 待实现）
+    description: M1 待实现：教师批改简答题、发布前改分留痕、确认发布在线小测验成绩。当前代码未注册这些路径。
+  - name: 学员成绩查询（M1 待实现）
+    description: M1 待实现：学员只查询本人且已由教师确认发布的小测验成绩；未发布成绩后端不返回。当前代码未注册这些路径。
+paths:
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      tags:
+        - 认证与账户（D3 已实现）
+      x-implementation-status: implemented
+      summary: 用户名密码登录
+      description: 校验用户名与 BCrypt 密码哈希；成功返回 JWT 与包含角色的当前用户信息。用户名不存在或密码错误统一返回 401 / 40102，避免账号枚举。
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              username: student01
+              password: Student@123
+      responses:
+        '200':
+          description: '登录成功；data 中 token 用于后续 Authorization: Bearer <token>'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginApiResponse'
+              example:
+                code: 0
+                message: success
+                data:
+                  token: eyJhbGciOiJIUzI1NiJ9.example.signature
+                  tokenType: Bearer
+                  expiresIn: 7200
+                  user:
+                    id: 3
+                    username: student01
+                    displayName: 演示学员
+                    roles:
+                      - STUDENT
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/auth/me:
+    get:
+      operationId: getCurrentUser
+      tags:
+        - 认证与账户（D3 已实现）
+      x-implementation-status: implemented
+      summary: 获取当前登录用户
+      description: '必须携带有效 `Authorization: Bearer <token>`；后端回查数据库并返回当前用户名、展示名与角色。未携带令牌、签名错误、已过期、账号禁用均返回 401 / 40101。'
+      x-required-roles:
+        - STUDENT
+        - TEACHER
+        - ADMIN
+      responses:
+        '200':
+          description: 当前用户及角色
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentUserApiResponse'
+              example:
+                code: 0
+                message: success
+                data:
+                  id: 3
+                  username: student01
+                  displayName: 演示学员
+                  roles:
+                    - STUDENT
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/auth/admin/access-check:
+    get:
+      operationId: checkAdminAccess
+      tags:
+        - 认证与账户（D3 已实现）
+      x-implementation-status: implemented
+      summary: 管理员方法级权限探针（D3）
+      description: D3 用于验证 `@PreAuthorize("hasRole('ADMIN')")` 的已实现探针，不是 M1 业务接口。STUDENT、TEACHER 调用返回 403 / 40301；ADMIN 返回其真实身份。
+      x-required-roles:
+        - ADMIN
+      responses:
+        '200':
+          description: 管理员已通过方法级授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessCheckApiResponse'
+              example:
+                code: 0
+                message: success
+                data:
+                  authorized: true
+                  userId: 1
+                  username: admin01
+                  roles:
+                    - ADMIN
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/courses:
+    get:
+      operationId: listCourses
+      tags:
+        - 课程与选课（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 分页浏览课程
+      description: M1 待实现。学员只看到已选/可选的已发布课程；教师只看到自己教学团队所属课程；管理员可查看全部。关键字匹配课程标题或课程编码。
+      x-required-roles: [STUDENT, TEACHER, ADMIN]
+      parameters:
+        - name: keyword
+          in: query
+          required: false
+          description: 标题或课程编码关键字，忽略首尾空白
+          schema:
+            type: string
+            maxLength: 100
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+      responses:
+        '200':
+          description: 分页课程列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoursePageApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createCourse
+      tags:
+        - 教师课程内容（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 创建课程草稿
+      description: M1 待实现。教师或管理员创建 `DRAFT` 状态课程；课程编码全局唯一。创建教师由服务端记为教学团队负责人。
+      x-required-roles: [TEACHER, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseCreateRequest'
+      responses:
+        '201':
+          description: 课程草稿创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseDetailApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/courses/{courseId}:
+    parameters:
+      - $ref: '#/components/parameters/CourseIdPath'
+    get:
+      operationId: getCourse
+      tags:
+        - 课程与选课（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 查看课程详情
+      description: M1 待实现。返回课程介绍、章节与教学团队；学员仅能查看已发布且可见的课程，未发布课程按 404 处理。
+      x-required-roles: [STUDENT, TEACHER, ADMIN]
+      responses:
+        '200':
+          description: 课程详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseDetailApiResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: updateCourse
+      tags:
+        - 教师课程内容（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 编辑课程基本信息与发布状态
+      description: M1 待实现。仅课程负责人（LEAD_TEACHER）或被授权管理员可操作；教师不得越权编辑其他教师课程。
+      x-required-roles: [TEACHER, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseUpdateRequest'
+      responses:
+        '200':
+          description: 更新后的课程详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseDetailApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/courses/{courseId}/chapters:
+    parameters:
+      - $ref: '#/components/parameters/CourseIdPath'
+    post:
+      operationId: createChapter
+      tags:
+        - 教师课程内容（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 新增课程章节
+      description: M1 待实现。`parentId` 为空表示顶层章节；父章节必须属于同一课程且不能形成环。`content` 为 Markdown 源文。
+      x-required-roles: [TEACHER, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChapterUpsertRequest'
+      responses:
+        '201':
+          description: 已创建章节
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChapterApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/courses/{courseId}/chapters/{chapterId}:
+    parameters:
+      - $ref: '#/components/parameters/CourseIdPath'
+      - $ref: '#/components/parameters/ChapterIdPath'
+    put:
+      operationId: updateChapter
+      tags:
+        - 教师课程内容（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 编辑课程章节
+      description: M1 待实现。全量更新标题、父章节、Markdown 内容、排序与发布状态；不能把章节设为自身后代。
+      x-required-roles: [TEACHER, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChapterUpsertRequest'
+      responses:
+        '200':
+          description: 更新后的章节
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChapterApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: deleteChapter
+      tags:
+        - 教师课程内容（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 删除课程章节
+      description: M1 待实现。删除章节及其后代子树；若章节已有业务引用或状态不允许则返回 409。
+      x-required-roles: [TEACHER, ADMIN]
+      responses:
+        '200':
+          description: 章节已删除
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChapterDeleteApiResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/courses/{courseId}/teaching-team:
+    parameters:
+      - $ref: '#/components/parameters/CourseIdPath'
+    put:
+      operationId: updateTeachingTeam
+      tags:
+        - 教师课程内容（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 更新课程教学团队
+      description: M1 待实现。按传入成员列表全量替换教学团队；成员必须是启用的 TEACHER 账号，且至少包含一名 `LEAD_TEACHER`。仅现负责人或管理员可操作。
+      x-required-roles: [TEACHER, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeachingTeamUpdateRequest'
+      responses:
+        '200':
+          description: 更新后的教学团队
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeachingTeamApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/enrollments:
+    post:
+      operationId: createEnrollment
+      tags:
+        - 课程与选课（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 学员选课
+      description: M1 待实现。仅 STUDENT 可为自己的账号选择已发布课程；同一学员同一课程重复选课返回 409 / 40901。退选课已裁剪，不提供退选接口。
+      x-required-roles: [STUDENT]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrollmentCreateRequest'
+      responses:
+        '201':
+          description: 选课成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/enrollments/me:
+    get:
+      operationId: listMyEnrollments
+      tags:
+        - 课程与选课（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 查询我的选课
+      description: M1 待实现。仅返回当前登录学员本人的有效选课，按选课时间倒序；不接受通过查询参数指定其他学员。
+      x-required-roles: [STUDENT]
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+      responses:
+        '200':
+          description: 我的选课分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentPageApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/questions:
+    get:
+      operationId: listQuestions
+      tags:
+        - 题库与组卷（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 分页查询题库
+      description: M1 待实现。教师只能查询自己负责课程的题库；管理员可跨课程查询。关键字匹配题干；可按题型筛选，默认含启用题（不返回已归档题，除非后续另行约定）。
+      x-required-roles: [TEACHER, ADMIN]
+      parameters:
+        - name: courseId
+          in: query
+          required: true
+          description: 所属课程 ID
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: questionType
+          in: query
+          required: false
+          description: 按题型筛选
+          schema:
+            $ref: '#/components/schemas/QuestionType'
+        - name: keyword
+          in: query
+          required: false
+          description: 题干关键字
+          schema:
+            type: string
+            maxLength: 100
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+      responses:
+        '200':
+          description: 题库分页列表（含选项及正确标记，仅教师端可见）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionPageApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createQuestion
+      tags:
+        - 题库与组卷（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 新增题目
+      description: |
+        M1 待实现。条件校验：`CHOICE` 必须提供 `choiceMode`（SINGLE/MULTIPLE）和 2–8 个选项；SINGLE 恰有一个正确项，MULTIPLE 至少一个正确项；选项 key 在题内唯一。`SHORT_ANSWER` 的 `choiceMode` 必须为 null/省略，`options` 必须为空/省略，`referenceAnswer` 仅为教师批改参考，不参与任何自动给分。
+      x-required-roles: [TEACHER, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuestionCreateRequest'
+            example:
+              courseId: 10
+              questionType: CHOICE
+              choiceMode: SINGLE
+              stem: 下列哪一项是项目范围基准的组成部分？
+              defaultScore: 2.00
+              analysis: 范围基准包括范围说明书、WBS 与 WBS 字典。
+              options:
+                - optionKey: A
+                  optionText: 仅项目章程
+                  isCorrect: false
+                  sortOrder: 0
+                - optionKey: B
+                  optionText: 范围说明书、WBS 与 WBS 字典
+                  isCorrect: true
+                  sortOrder: 1
+                - optionKey: C
+                  optionText: 仅成本基准
+                  isCorrect: false
+                  sortOrder: 2
+      responses:
+        '201':
+          description: 题目创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/questions/{questionId}:
+    parameters:
+      - $ref: '#/components/parameters/QuestionIdPath'
+    put:
+      operationId: updateQuestion
+      tags:
+        - 题库与组卷（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 编辑题目
+      description: M1 待实现。全量更新题型、题干、选项与默认分值；已组卷的试卷保留 `paper_question` 快照不受影响，新组卷使用更新后的题库。存在进行中答卷引用时禁止改题型/选项，返回 409。
+      x-required-roles: [TEACHER, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuestionUpdateRequest'
+      responses:
+        '200':
+          description: 更新后的题目
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: archiveQuestion
+      tags:
+        - 题库与组卷（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 归档题目
+      description: M1 待实现。软归档为 `ARCHIVED`，不物理删除被试卷快照引用的题目；归档不影响已组试卷与历史成绩。重复归档为幂等操作。
+      x-required-roles: [TEACHER, ADMIN]
+      responses:
+        '200':
+          description: 已归档题目（status=ARCHIVED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionApiResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/questions/import:
+    post:
+      operationId: importQuestions
+      tags:
+        - 题库与组卷（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 按模板批量导入题库
+      description: |
+        M1 待实现。上传 `.xlsx` 模板（最大 5 MB），服务端同步逐行校验必填项、题型、选项/答案、默认分值及条件规则，保存批次与逐行错误明细。
+        全部有效时为 `COMPLETED`；部分有效时有效行入库、错误行不入库并返回 `PARTIAL`；无有效行时为 `FAILED`。无论状态如何，本接口均返回 200 和完整校验结果，不静默丢弃错误。
+        模板列定义在 Q-04 回填后冻结；当前契约固定请求与响应结构，模板列名应映射 `QuestionCreateRequest` 字段。
+      x-required-roles: [TEACHER, ADMIN]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [courseId, file]
+              properties:
+                courseId:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                  description: 导入到该课程的题库；教师须有课程维护权限
+                file:
+                  type: string
+                  format: binary
+                  description: UTF-8 的 .xlsx 题库模板文件，≤ 5 MB
+      responses:
+        '200':
+          description: 导入完成，批次状态及逐行错误见 data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionImportApiResponse'
+              example:
+                code: 0
+                message: success
+                data:
+                  batchId: 15
+                  courseId: 10
+                  fileName: question-import-demo.xlsx
+                  status: PARTIAL
+                  totalRows: 3
+                  successRows: 2
+                  failedRows: 1
+                  errors:
+                    - rowNumber: 3
+                      columnName: correctOptions
+                      errorMessage: 单选题必须且只能有一个正确选项
+                      rawValue: A,C
+                  submittedAt: '2026-12-17T16:10:00+08:00'
+                  completedAt: '2026-12-17T16:10:01+08:00'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/papers/assemble:
+    post:
+      operationId: assemblePaper
+      tags:
+        - 题库与组卷（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 按比例约束组卷并固化快照
+      description: |
+        M1 待实现。根据课程题库、总题量、目标总分与比例规则自动组卷，成功后立即固化 `paper_question` 快照与规则。
+        规则约束：同一 `metric` 下各题型 `targetRatio` 之和必须为 1.0000，`questionType` 不得重复；至少提供一条规则。
+        `QUESTION_COUNT` 控制各题型题量占比，`SCORE` 控制各题型分值占比；同时提供两种口径时必须同时满足。若不存在满足总分、题量、分值配比及题量配比的可用题目组合，返回 422 / 42201，不创建残缺试卷。
+        响应中的 `ratioRules[].actualRatio` 与 `satisfied` 为服务端对实际组卷结果的复算结果。试卷创建后为不可变快照，后续题库编辑不影响它。
+      x-required-roles: [TEACHER, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaperAssembleRequest'
+            example:
+              courseId: 10
+              title: 软件项目管理基础小测
+              description: M1 核心闭环演示试卷
+              totalQuestionCount: 5
+              totalScore: 100.00
+              ratioRules:
+                - metric: QUESTION_COUNT
+                  questionType: CHOICE
+                  targetRatio: 0.60
+                - metric: QUESTION_COUNT
+                  questionType: SHORT_ANSWER
+                  targetRatio: 0.40
+                - metric: SCORE
+                  questionType: CHOICE
+                  targetRatio: 0.60
+                - metric: SCORE
+                  questionType: SHORT_ANSWER
+                  targetRatio: 0.40
+      responses:
+        '201':
+          description: 组卷成功，返回固化后的试卷、快照题目与比例复算结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaperApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/papers/{paperId}:
+    parameters:
+      - $ref: '#/components/parameters/PaperIdPath'
+    get:
+      operationId: getPaper
+      tags:
+        - 题库与组卷（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 查看试卷与组卷比例校验
+      description: M1 待实现。仅课程负责人或被授权管理员可查看；返回固化快照、参考答案与 `ratioRules` 的实际比例复算结果。
+      x-required-roles: [TEACHER, ADMIN]
+      responses:
+        '200':
+          description: 试卷详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaperApiResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/exams:
+    get:
+      operationId: listExams
+      tags:
+        - 在线测验与答卷（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 分页查询在线小测验
+      description: M1 待实现。学员只看到自己已选且已发布课程的 `ACTIVE` 测验；教师只看到自己负责课程的测验；管理员可看全部，可用 `status` 筛选。按开始时间倒序。
+      x-required-roles: [STUDENT, TEACHER, ADMIN]
+      parameters:
+        - name: courseId
+          in: query
+          required: false
+          description: 按课程筛选
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: status
+          in: query
+          required: false
+          description: 测验可用状态；学员查询时仅 ACTIVE 生效
+          schema:
+            $ref: '#/components/schemas/ExamStatus'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+      responses:
+        '200':
+          description: 测验分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamPageApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createExam
+      tags:
+        - 在线测验与答卷（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 创建在线小测验草稿
+      description: M1 待实现。引用同课程且归属本教师/管理员可管理的已固化试卷创建 `DRAFT` 测验；若同时给出 `startAt`、`endAt`，必须 `startAt < endAt`；`durationMinutes` 可为空。只创建一次小测验，不涉及期末或加权。
+      x-required-roles: [TEACHER, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExamCreateRequest'
+            example:
+              courseId: 10
+              paperId: 21
+              title: 软件项目管理基础小测
+              description: 覆盖范围管理与进度管理基础
+              startAt: '2026-12-17T18:00:00+08:00'
+              endAt: '2026-12-18T18:00:00+08:00'
+              durationMinutes: 30
+      responses:
+        '201':
+          description: 测验草稿创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/exams/{examId}/status:
+    parameters:
+      - $ref: '#/components/parameters/ExamIdPath'
+    patch:
+      operationId: updateExamStatus
+      tags:
+        - 在线测验与答卷（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 发布或关闭在线小测验
+      description: M1 待实现。仅允许 `DRAFT → ACTIVE`、`ACTIVE → CLOSED` 等合法状态迁移；`CLOSED` 为终态，不能重新开放或退回草稿，非法迁移返回 409 / 40901。发布测验仅使学员可以参加，不代表发布成绩。
+      x-required-roles: [TEACHER, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExamStatusUpdateRequest'
+      responses:
+        '200':
+          description: 更新后的测验
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/exams/{examId}/attempts:
+    parameters:
+      - $ref: '#/components/parameters/ExamIdPath'
+    get:
+      operationId: listExamAttempts
+      tags:
+        - 教师批改与成绩发布（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 分页查看已提交答卷及成绩状态
+      description: M1 待实现。只返回该测验下已提交的答卷；教师仅可查看自己负责课程的测验，管理员可查看全部。`gradeStatus` 可按待批改/待发布/已发布筛选；按提交时间升序，便于批改进度跟踪。
+      x-required-roles: [TEACHER, ADMIN]
+      parameters:
+        - name: gradeStatus
+          in: query
+          required: false
+          description: 按成绩状态筛选
+          schema:
+            $ref: '#/components/schemas/GradeStatus'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+      responses:
+        '200':
+          description: 答卷与成绩状态分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttemptSummaryPageApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: startOrResumeAttempt
+      tags:
+        - 在线测验与答卷（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 学员开始或继续答题
+      description: |
+        M1 待实现。仅该测验所属课程的有效选课学员可调用，且测验必须为 `ACTIVE`、当前时间处于允许作答窗口内。
+        首次调用创建 `IN_PROGRESS` 答卷；重复调用幂等返回同一份答卷，不重复创建（数据库 `UNIQUE(exam_id, student_id)`）。
+        返回题目快照，但**绝不包含正确选项、参考要点或成绩**。若已提交，则返回该答卷的只读元信息与题目，不返回得分。
+      x-required-roles: [STUDENT]
+      responses:
+        '200':
+          description: 当前学员在该测验下的答卷（新建或已有）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttemptApiResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/attempts/{attemptId}/submit:
+    parameters:
+      - $ref: '#/components/parameters/AttemptIdPath'
+    post:
+      operationId: submitAttempt
+      tags:
+        - 在线测验与答卷（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 学员交卷（服务端自动评分选择题）
+      description: |
+        M1 待实现。仅答卷所属学员本人、且答卷为 `IN_PROGRESS` 时可提交。服务端在一个事务中完成：
+        1) 覆盖全部快照题的答案（未作答选择题记 `[]`，未作答简答题文本为空）；2) 仅对 `CHOICE` 自动评分，`SHORT_ANSWER` 一律置为 `PENDING_REVIEW` 且得分为 null，不自动给分；3) 创建唯一 `grade`：存在简答题时为 `PENDING_REVIEW`；无简答题时客观分即总分、主观分记 0.00，状态进入 `PENDING_PUBLISH`，仍不向学员返回分数；
+        4) 将答卷置为 `SUBMITTED` 并记录 `submittedAt`。选择题整题全对得满分，否则 0 分（单选/多选均按选项集合完全一致；不设部分分，若后续确认需要部分分会另行升级契约）。
+        重复提交幂等：已 `SUBMITTED` 的答卷再次调用返回与首次相同的回执，不重新评分、不修改答案，即使请求体不同也以首次提交为准。响应不包含任何分数或正确性。
+      x-required-roles: [STUDENT]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitAttemptRequest'
+            example:
+              answers:
+                - paperQuestionId: 101
+                  selectedOptionKeys:
+                    - B
+                - paperQuestionId: 102
+                  answerText: 范围基准由范围说明书、WBS 和 WBS 字典组成。
+      responses:
+        '200':
+          description: 交卷成功（或幂等返回首次提交回执），不包含任何成绩
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttemptSubmitApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/attempts/{attemptId}/review:
+    parameters:
+      - $ref: '#/components/parameters/AttemptIdPath'
+    get:
+      operationId: reviewAttempt
+      tags:
+        - 教师批改与成绩发布（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 查看答卷与逐题批改信息
+      description: M1 待实现。教师仅可查看自己负责课程的已提交答卷，管理员可查看全部。返回题干/选项快照、正确答案或参考要点、学员答案、每题评分方式与已给分值、教师评语及成绩汇总。学员无权限调用。
+      x-required-roles: [TEACHER, ADMIN]
+      responses:
+        '200':
+          description: 答卷批改详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttemptReviewApiResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/attempts/{attemptId}/answers/{answerId}/grade:
+    parameters:
+      - $ref: '#/components/parameters/AttemptIdPath'
+      - $ref: '#/components/parameters/AnswerIdPath'
+    put:
+      operationId: gradeShortAnswer
+      tags:
+        - 教师批改与成绩发布（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 教师给简答题评分或改分
+      description: |
+        M1 待实现。仅允许批改归属该答卷的 `SHORT_ANSWER` 且尚未发布的答案；`CHOICE` 不接受人工给分，返回 422 / 42201。`score` 必须在 `[0, 该题满分]`，最多两位小数。
+        首次给分写 `SHORT_ANSWER_GRADED`，发布前再次提交不同分值写 `SHORT_ANSWER_REGRADED` 并**必须提供 `reason`**，日志记录 old_score/new_score/操作人/时间。相同分值重复提交为幂等，不新增重复日志。
+        每次评分事务内重新汇总全部简答题：仍有待批改则为 `PENDING_REVIEW`；全部已批改则主观分为已批改分数之和、总分为客观分+主观分，状态变为 `PENDING_PUBLISH`，不会自动发布。已 `PUBLISHED` 后禁止改分，返回 409 / 40901。
+      x-required-roles: [TEACHER, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GradeShortAnswerRequest'
+            example:
+              score: 18.00
+              comment: 要点完整，表述清晰。
+              reason: 首次批改
+      responses:
+        '200':
+          description: 批改后的答案分值与成绩状态汇总
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShortAnswerGradeApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/exams/{examId}/grades/publish:
+    parameters:
+      - $ref: '#/components/parameters/ExamIdPath'
+    post:
+      operationId: publishGrades
+      tags:
+        - 教师批改与成绩发布（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 教师确认发布小测验成绩
+      description: |
+        M1 待实现。仅教师对本课程测验或被授权管理员可确认发布。请求省略 `attemptIds` 时，发布该测验下全部 `PENDING_PUBLISH` 成绩；传入 `attemptIds` 时只发布指定答卷，且这些成绩必须全部为 `PENDING_PUBLISH`。
+        任意待批改（`PENDING_REVIEW`）或已发布（`PUBLISHED`）或不属于该测验的答卷被显式指定时，整批拒绝返回 409 / 40901，不做部分发布。同一事务写入 `published_by`、`published_at` 并为每条成绩追加 `GRADE_PUBLISHED` 审计日志。已发布立即对对应学员开放查询。
+      x-required-roles: [TEACHER, ADMIN]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishGradesRequest'
+            example:
+              attemptIds:
+                - 31
+                - 32
+              reason: 核对批改无误，确认发布。
+      responses:
+        '200':
+          description: 发布结果与已发布答卷 ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishGradesApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/grades/me:
+    get:
+      operationId: listMyGrades
+      tags:
+        - 学员成绩查询（M1 待实现）
+      x-implementation-status: pending-m1
+      summary: 查询我已发布的小测验成绩
+      description: |
+        M1 待实现。仅 STUDENT 且仅返回当前登录学员本人的 `grade.status = PUBLISHED` 记录；`PENDING_REVIEW`、`PENDING_PUBLISH` 记录绝不会出现在列表、计数或字段中。
+        不接受 `studentId` 查询参数；即使猜测他人成绩 ID 也无详情接口可用。按发布时间倒序。成绩只包含在线小测验的客观分、主观分、总分与试卷满分，不含期末、加权总评、预警或未发布数据。
+      x-required-roles: [STUDENT]
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+      responses:
+        '200':
+          description: 已发布小测验成绩分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GradePageApiResponse'
+              example:
+                code: 0
+                message: success
+                data:
+                  records:
+                    - gradeId: 41
+                      attemptId: 31
+                      examId: 8
+                      examTitle: 软件项目管理基础小测
+                      courseId: 10
+                      courseTitle: 软件项目管理
+                      objectiveScore: 60.00
+                      subjectiveScore: 18.00
+                      totalScore: 78.00
+                      fullScore: 100.00
+                      status: PUBLISHED
+                      publishedAt: '2026-12-17T17:05:00+08:00'
+                  total: 1
+                  page: 1
+                  size: 10
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: '登录接口签发的 JWT。通过 `Authorization: Bearer <token>` 请求头传递；保存在前端 sessionStorage，退出时清除。'
+  parameters:
+    PageParam:
+      name: page
+      in: query
+      required: false
+      description: 页码，从 1 开始
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        default: 1
+    SizeParam:
+      name: size
+      in: query
+      required: false
+      description: 每页条数，默认 10，最大 100
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 100
+        default: 10
+    CourseIdPath:
+      name: courseId
+      in: path
+      required: true
+      description: 课程主键
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    ChapterIdPath:
+      name: chapterId
+      in: path
+      required: true
+      description: 章节主键
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    QuestionIdPath:
+      name: questionId
+      in: path
+      required: true
+      description: 题目主键
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    PaperIdPath:
+      name: paperId
+      in: path
+      required: true
+      description: 试卷主键
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    ExamIdPath:
+      name: examId
+      in: path
+      required: true
+      description: 在线小测验主键
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    AttemptIdPath:
+      name: attemptId
+      in: path
+      required: true
+      description: 答卷主键
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    AnswerIdPath:
+      name: answerId
+      in: path
+      required: true
+      description: 答卷内某一题的作答记录主键
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+  responses:
+    BadRequest:
+      description: 参数校验失败（40001）或请求体/参数格式错误（40002）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: 40001
+            message: 用户名不能为空
+            data: null
+    Unauthorized:
+      description: 未登录/令牌无效或过期（40101），或登录用户名/密码错误（40102）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: 40101
+            message: 未登录、登录已过期或令牌无效
+            data: null
+    Forbidden:
+      description: 已登录但角色、课程归属或数据归属不允许（40301）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: 40301
+            message: 无权访问该资源
+            data: null
+    NotFound:
+      description: 资源不存在或按数据范围不可见（40401）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: 40401
+            message: 请求的资源不存在
+            data: null
+    Conflict:
+      description: 当前资源状态或唯一性约束冲突（40901），无部分写入
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: 40901
+            message: 当前资源状态不允许该操作
+            data: null
+    UnprocessableEntity:
+      description: 业务规则校验失败（42201），如比例无解、超出题目满分、对选择题人工给分
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: 42201
+            message: 业务规则校验失败
+            data: null
+    UnsupportedMediaType:
+      description: 不支持的 Content-Type（41501）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: 41501
+            message: 不支持该内容类型
+            data: null
+    InternalError:
+      description: 系统异常（50001），不包含堆栈、SQL 或内部异常消息
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: 50001
+            message: 系统繁忙，请稍后重试
+            data: null
+  schemas:
+    ApiResponse:
+      type: object
+      description: 统一响应体。成功时 code=0、message=success；失败时 code 非零并使用合适 HTTP 状态码、data=null。
+      required: [code, message, data]
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: 0 表示成功，非零为业务错误码
+          example: 0
+        message:
+          type: string
+          description: 成功固定为 success；失败为安全的用户可读提示
+          example: success
+        data:
+          type: object
+          nullable: true
+          description: 成功时的业务数据；失败时固定为 null
+    ErrorResponse:
+      description: 失败响应；HTTP 状态码与 code 同时表达错误类别，data 固定为 null
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [code, message, data]
+          properties:
+            code:
+              type: integer
+              format: int32
+              enum: [40001, 40002, 40101, 40102, 40301, 40401, 40501, 40901, 41501, 42201, 50001]
+              description: 非零业务错误码，含义见接口总说明
+              example: 40101
+            message:
+              type: string
+              description: 安全的错误说明，不包含堆栈、SQL、表名或内部异常文本
+              example: 未登录、登录已过期或令牌无效
+            data:
+              type: object
+              nullable: true
+              description: 固定为 null
+              example: null
+    RoleCode:
+      type: string
+      description: 角色编码
+      enum: [STUDENT, TEACHER, ADMIN]
+      example: STUDENT
+    UserInfo:
+      type: object
+      description: 当前登录用户信息与角色；不包含密码哈希等敏感字段
+      required: [id, username, displayName, roles]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: 用户主键
+          example: 3
+        username:
+          type: string
+          maxLength: 64
+          description: 登录用户名
+          example: student01
+        displayName:
+          type: string
+          maxLength: 100
+          description: 展示名称
+          example: 演示学员
+        roles:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          description: 角色编码列表，按角色字典顺序返回
+          items:
+            $ref: '#/components/schemas/RoleCode'
+          example: [STUDENT]
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: 登录用户名，服务端忽略首尾空白后匹配
+          example: student01
+        password:
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 64
+          writeOnly: true
+          description: 登录密码；不得记录到日志或响应
+          example: Student@123
+    LoginData:
+      type: object
+      required: [token, tokenType, expiresIn, user]
+      properties:
+        token:
+          type: string
+          description: 'JWT 访问令牌，放在后续请求的 Authorization: Bearer <token> 中'
+          example: eyJhbGciOiJIUzI1NiJ9.example.signature
+        tokenType:
+          type: string
+          enum: [Bearer]
+          description: 令牌类型，固定为 Bearer
+          example: Bearer
+        expiresIn:
+          type: integer
+          format: int64
+          minimum: 1
+          description: 令牌有效秒数（由配置的分钟数换算）
+          example: 7200
+        user:
+          $ref: '#/components/schemas/UserInfo'
+    AccessCheckData:
+      type: object
+      description: D3 管理员方法级权限探针的真实身份结果
+      required: [authorized, userId, username, roles]
+      properties:
+        authorized:
+          type: boolean
+          description: 已通过 ADMIN 方法级授权，固定为 true
+          example: true
+        userId:
+          type: integer
+          format: int64
+          description: 当前管理员主键
+          example: 1
+        username:
+          type: string
+          description: 当前管理员用户名
+          example: admin01
+        roles:
+          type: array
+          minItems: 1
+          description: 当前管理员角色
+          items:
+            $ref: '#/components/schemas/RoleCode'
+          example: [ADMIN]
+    PageInfo:
+      type: object
+      description: 统一分页元数据；page 从 1 开始，size 默认 10、最大 100
+      required: [total, page, size]
+      properties:
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 满足条件的总记录数
+          example: 12
+        page:
+          type: integer
+          format: int32
+          minimum: 1
+          description: 当前页码
+          example: 1
+        size:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 100
+          description: 每页条数
+          example: 10
+    LoginApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/LoginData'
+    CurrentUserApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/UserInfo'
+    AccessCheckApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/AccessCheckData'
+    CourseStatus:
+      type: string
+      description: 课程状态；仅 PUBLISHED 对学员可见
+      enum: [DRAFT, PUBLISHED, ARCHIVED]
+      example: PUBLISHED
+    ChapterStatus:
+      type: string
+      description: 章节发布状态
+      enum: [DRAFT, PUBLISHED]
+      example: PUBLISHED
+    TeachingTeamRole:
+      type: string
+      description: 课程教学团队角色
+      enum: [LEAD_TEACHER, TEACHER, ASSISTANT]
+      example: LEAD_TEACHER
+    CourseSummary:
+      type: object
+      required: [id, courseCode, title, summary, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: 课程主键
+          example: 10
+        courseCode:
+          type: string
+          maxLength: 32
+          description: 课程编码，全局唯一
+          example: SPM101
+        title:
+          type: string
+          maxLength: 200
+          description: 课程标题
+          example: 软件项目管理
+        summary:
+          type: string
+          maxLength: 1000
+          nullable: true
+          description: 课程摘要
+          example: 围绕软件项目全生命周期学习范围、进度、成本与质量管理。
+        status:
+          $ref: '#/components/schemas/CourseStatus'
+        createdAt:
+          type: string
+          format: date-time
+          description: 创建时间（+08:00）
+          example: '2026-12-17T15:30:00+08:00'
+        updatedAt:
+          type: string
+          format: date-time
+          description: 最后更新时间（+08:00）
+          example: '2026-12-17T15:40:00+08:00'
+    CourseChapterData:
+      type: object
+      required: [id, courseId, parentId, title, content, sortOrder, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: 章节主键
+          example: 101
+        courseId:
+          type: integer
+          format: int64
+          description: 所属课程主键
+          example: 10
+        parentId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 父章节主键；null 表示顶层章节
+          example: null
+        title:
+          type: string
+          maxLength: 200
+          description: 章节标题
+          example: 第一章 项目范围管理
+        content:
+          type: string
+          nullable: true
+          description: 章节 Markdown 源文
+          example: '## 范围基准\n范围说明书、WBS 与 WBS 字典。'
+        sortOrder:
+          type: integer
+          format: int32
+          minimum: 0
+          description: 同级排序值，从 0 开始
+          example: 0
+        status:
+          $ref: '#/components/schemas/ChapterStatus'
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-17T15:30:00+08:00'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-12-17T15:30:00+08:00'
+    TeachingTeamMemberData:
+      type: object
+      required: [userId, username, displayName, teamRole]
+      properties:
+        userId:
+          type: integer
+          format: int64
+          description: 教师账号主键
+          example: 2
+        username:
+          type: string
+          description: 教师登录用户名
+          example: teacher01
+        displayName:
+          type: string
+          description: 教师展示名称
+          example: 演示教师
+        teamRole:
+          $ref: '#/components/schemas/TeachingTeamRole'
+    CourseDetail:
+      allOf:
+        - $ref: '#/components/schemas/CourseSummary'
+        - type: object
+          required: [description, chapters, teachingTeam]
+          properties:
+            description:
+              type: string
+              nullable: true
+              description: 课程详细介绍（Markdown 源文）
+              example: 本课程以软件项目生命周期为主线，强调项目管理实践。
+            chapters:
+              type: array
+              description: 章节列表，按树形父级与 sortOrder 排序；学员端只返回已发布章节
+              items:
+                $ref: '#/components/schemas/CourseChapterData'
+            teachingTeam:
+              type: array
+              description: 教学团队
+              items:
+                $ref: '#/components/schemas/TeachingTeamMemberData'
+    CourseCreateRequest:
+      type: object
+      required: [courseCode, title]
+      properties:
+        courseCode:
+          type: string
+          minLength: 1
+          maxLength: 32
+          pattern: '^[A-Za-z0-9_-]+$'
+          description: 课程编码，全局唯一；只允许字母、数字、下划线与连字符
+          example: SPM101
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 课程标题
+          example: 软件项目管理
+        summary:
+          type: string
+          maxLength: 1000
+          nullable: true
+          description: 课程摘要，可空
+          example: 软件项目管理基础课程
+        description:
+          type: string
+          nullable: true
+          description: 课程详细介绍（Markdown 源文），可空
+          example: 课程内容介绍。
+    CourseUpdateRequest:
+      type: object
+      required: [title, summary, description, status]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 课程标题
+          example: 软件项目管理
+        summary:
+          type: string
+          maxLength: 1000
+          nullable: true
+          description: 课程摘要，可空
+          example: 软件项目管理基础课程
+        description:
+          type: string
+          nullable: true
+          description: 课程详细介绍（Markdown 源文），可空
+          example: 课程内容介绍。
+        status:
+          $ref: '#/components/schemas/CourseStatus'
+    ChapterUpsertRequest:
+      type: object
+      required: [parentId, title, content, sortOrder, status]
+      properties:
+        parentId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 父章节主键；顶层章节传 null
+          example: null
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 章节标题
+          example: 第一章 项目范围管理
+        content:
+          type: string
+          nullable: true
+          description: Markdown 源文，可空
+          example: '## 范围基准\n范围说明书、WBS 与 WBS 字典。'
+        sortOrder:
+          type: integer
+          format: int32
+          minimum: 0
+          description: 同级排序值，从 0 开始
+          example: 0
+        status:
+          $ref: '#/components/schemas/ChapterStatus'
+    TeachingTeamMemberInput:
+      type: object
+      required: [userId, teamRole]
+      properties:
+        userId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: 必须是启用的 TEACHER 用户
+          example: 2
+        teamRole:
+          $ref: '#/components/schemas/TeachingTeamRole'
+    TeachingTeamUpdateRequest:
+      type: object
+      required: [members]
+      properties:
+        members:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          description: 全量教学团队；userId 不可重复，至少一名 LEAD_TEACHER
+          items:
+            $ref: '#/components/schemas/TeachingTeamMemberInput'
+    TeachingTeamData:
+      type: object
+      required: [courseId, members]
+      properties:
+        courseId:
+          type: integer
+          format: int64
+          description: 课程主键
+          example: 10
+        members:
+          type: array
+          description: 更新后的教学团队成员
+          items:
+            $ref: '#/components/schemas/TeachingTeamMemberData'
+    ChapterDeleteData:
+      type: object
+      required: [chapterId, deleted]
+      properties:
+        chapterId:
+          type: integer
+          format: int64
+          description: 被删除的章节主键
+          example: 101
+        deleted:
+          type: boolean
+          description: 删除成功，固定为 true
+          example: true
+    EnrollmentCreateRequest:
+      type: object
+      required: [courseId]
+      properties:
+        courseId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: 要选择的已发布课程主键；学员由登录态确定，不从请求体接收
+          example: 10
+    EnrollmentData:
+      type: object
+      required: [id, courseId, studentId, enrolledAt, course]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: 选课记录主键
+          example: 7
+        courseId:
+          type: integer
+          format: int64
+          description: 课程主键
+          example: 10
+        studentId:
+          type: integer
+          format: int64
+          description: 学员用户主键（当前登录学员）
+          example: 3
+        enrolledAt:
+          type: string
+          format: date-time
+          description: 选课时间（+08:00）
+          example: '2026-12-17T15:45:00+08:00'
+        course:
+          $ref: '#/components/schemas/CourseSummary'
+    CoursePageData:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [records]
+          properties:
+            records:
+              type: array
+              description: 当前页课程摘要
+              items:
+                $ref: '#/components/schemas/CourseSummary'
+    EnrollmentPageData:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [records]
+          properties:
+            records:
+              type: array
+              description: 当前页选课记录
+              items:
+                $ref: '#/components/schemas/EnrollmentData'
+    CoursePageApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/CoursePageData'
+    CourseDetailApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/CourseDetail'
+    ChapterApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/CourseChapterData'
+    ChapterDeleteApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/ChapterDeleteData'
+    TeachingTeamApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/TeachingTeamData'
+    EnrollmentApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/EnrollmentData'
+    EnrollmentPageApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/EnrollmentPageData'
+    QuestionType:
+      type: string
+      description: 题型。在线测验只有这两类：CHOICE 选择题、SHORT_ANSWER 简答题
+      enum: [CHOICE, SHORT_ANSWER]
+      example: CHOICE
+    QuestionStatus:
+      type: string
+      description: 题目状态；归档不物理删除
+      enum: [ACTIVE, ARCHIVED]
+      example: ACTIVE
+    QuestionOptionInput:
+      type: object
+      required: [optionKey, optionText, isCorrect, sortOrder]
+      properties:
+        optionKey:
+          type: string
+          minLength: 1
+          maxLength: 8
+          pattern: '^[A-Z][A-Z0-9]{0,7}$'
+          description: 选项标识（题内唯一），例如 A、B、C
+          example: A
+        optionText:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: 选项文本
+          example: 仅项目章程
+        isCorrect:
+          type: boolean
+          description: 是否为正确选项；是否为单选恰一正确/多选至少一正确由服务端按 choiceMode 校验
+          example: false
+        sortOrder:
+          type: integer
+          format: int32
+          minimum: 0
+          description: 展示顺序，从 0 开始
+          example: 0
+    QuestionOptionData:
+      type: object
+      required: [id, optionKey, optionText, isCorrect, sortOrder]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: 选项主键
+          example: 501
+        optionKey:
+          type: string
+          description: 选项标识
+          example: A
+        optionText:
+          type: string
+          description: 选项文本
+          example: 仅项目章程
+        isCorrect:
+          type: boolean
+          description: 是否正确选项；仅教师端题库查询返回，学员答题时绝不返回
+          example: false
+        sortOrder:
+          type: integer
+          format: int32
+          minimum: 0
+          description: 展示顺序
+          example: 0
+    QuestionCreateRequest:
+      type: object
+      required: [courseId, questionType, stem, defaultScore]
+      description: |
+        新增题目。条件规则：CHOICE 必填 choiceMode 与 options（2–8 项，optionKey 题内唯一；SINGLE 恰一正确，MULTIPLE 至少一正确且不得全部正确）；SHORT_ANSWER 的 choiceMode 必须 null/省略、options 必须空/省略，referenceAnswer 仅作批改参考。
+      properties:
+        courseId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: 所属课程主键，教师须有该课程维护权限
+          example: 10
+        questionType:
+          $ref: '#/components/schemas/QuestionType'
+        choiceMode:
+          type: string
+          enum: [SINGLE, MULTIPLE]
+          nullable: true
+          description: CHOICE 必填，SHORT_ANSWER 必须为 null 或省略
+          example: SINGLE
+        stem:
+          type: string
+          minLength: 1
+          description: 题干（纯文本或受支持的安全标记，由后续实现统一约定）
+          example: 下列哪一项是项目范围基准的组成部分？
+        referenceAnswer:
+          type: string
+          nullable: true
+          description: 简答题参考答案/评分要点，仅供教师批改参考，不参与自动评分；选择题必须为 null
+          example: null
+        defaultScore:
+          type: number
+          format: double
+          minimum: 0.01
+          description: 题目默认分值，最多两位小数，必须大于 0
+          example: 2.00
+        analysis:
+          type: string
+          nullable: true
+          description: 答案解析，可空
+          example: 范围基准包括范围说明书、WBS 与 WBS 字典。
+        options:
+          type: array
+          nullable: true
+          minItems: 2
+          maxItems: 8
+          description: 选择题选项；CHOICE 必填，SHORT_ANSWER 必须省略或为空/ null
+          items:
+            $ref: '#/components/schemas/QuestionOptionInput'
+    QuestionUpdateRequest:
+      type: object
+      required: [questionType, stem, defaultScore]
+      description: 全量更新题目内容；条件规则与新增题目相同，不允许通过此接口迁移课程。
+      properties:
+        questionType:
+          $ref: '#/components/schemas/QuestionType'
+        choiceMode:
+          type: string
+          enum: [SINGLE, MULTIPLE]
+          nullable: true
+          description: CHOICE 必填，SHORT_ANSWER 必须为 null 或省略
+          example: SINGLE
+        stem:
+          type: string
+          minLength: 1
+          description: 题干
+          example: 下列哪一项是项目范围基准的组成部分？
+        referenceAnswer:
+          type: string
+          nullable: true
+          description: 简答题参考答案/评分要点；选择题必须为 null
+          example: null
+        defaultScore:
+          type: number
+          format: double
+          minimum: 0.01
+          description: 默认分值，最多两位小数
+          example: 2.00
+        analysis:
+          type: string
+          nullable: true
+          description: 答案解析，可空
+          example: 范围基准包括范围说明书、WBS 与 WBS 字典。
+        options:
+          type: array
+          nullable: true
+          minItems: 2
+          maxItems: 8
+          description: 选择题选项；SHORT_ANSWER 必须省略或为空/ null
+          items:
+            $ref: '#/components/schemas/QuestionOptionInput'
+    QuestionData:
+      type: object
+      required:
+        - id
+        - courseId
+        - importBatchId
+        - sourceRowNumber
+        - questionType
+        - choiceMode
+        - stem
+        - referenceAnswer
+        - defaultScore
+        - analysis
+        - status
+        - options
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: 题目主键
+          example: 301
+        courseId:
+          type: integer
+          format: int64
+          description: 所属课程主键
+          example: 10
+        importBatchId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 批量导入批次主键；手工创建为 null
+          example: null
+        sourceRowNumber:
+          type: integer
+          format: int32
+          nullable: true
+          description: 批量导入时的原始 Excel 行号；手工创建为 null
+          example: null
+        questionType:
+          $ref: '#/components/schemas/QuestionType'
+        choiceMode:
+          type: string
+          enum: [SINGLE, MULTIPLE]
+          nullable: true
+          description: 简答题为 null
+          example: SINGLE
+        stem:
+          type: string
+          description: 题干
+          example: 下列哪一项是项目范围基准的组成部分？
+        referenceAnswer:
+          type: string
+          nullable: true
+          description: 简答题参考答案/评分要点；选择题为 null
+          example: null
+        defaultScore:
+          type: number
+          format: double
+          description: 默认分值
+          example: 2.00
+        analysis:
+          type: string
+          nullable: true
+          description: 答案解析
+          example: 范围基准包括范围说明书、WBS 与 WBS 字典。
+        status:
+          $ref: '#/components/schemas/QuestionStatus'
+        options:
+          type: array
+          description: 选择题的选项列表；简答题为空数组
+          items:
+            $ref: '#/components/schemas/QuestionOptionData'
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-17T16:00:00+08:00'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-12-17T16:00:00+08:00'
+    QuestionImportError:
+      type: object
+      required: [rowNumber, columnName, errorMessage, rawValue]
+      properties:
+        rowNumber:
+          type: integer
+          format: int32
+          minimum: 1
+          description: 出错的 Excel 数据行号（从 1 开始，含表头则按模板实际行号返回）
+          example: 3
+        columnName:
+          type: string
+          maxLength: 64
+          nullable: true
+          description: 出错的列名；整行错误可为 null
+          example: correctOptions
+        errorMessage:
+          type: string
+          maxLength: 500
+          description: 可读的校验错误原因
+          example: 单选题必须且只能有一个正确选项
+        rawValue:
+          type: string
+          maxLength: 1000
+          nullable: true
+          description: 原单元格值的受控摘要；可能为 null
+          example: A,C
+    QuestionImportStatus:
+      type: string
+      description: 同步导入完成后的批次结果；PROCESSING 仅为数据库中间态，不在同步响应中返回
+      enum: [COMPLETED, PARTIAL, FAILED]
+      example: PARTIAL
+    QuestionImportResult:
+      type: object
+      required: [batchId, courseId, fileName, status, totalRows, successRows, failedRows, errors, submittedAt, completedAt]
+      properties:
+        batchId:
+          type: integer
+          format: int64
+          description: 题库导入批次主键
+          example: 15
+        courseId:
+          type: integer
+          format: int64
+          description: 导入到的课程主键
+          example: 10
+        fileName:
+          type: string
+          maxLength: 255
+          description: 上传文件的原始文件名
+          example: question-import-demo.xlsx
+        status:
+          $ref: '#/components/schemas/QuestionImportStatus'
+        totalRows:
+          type: integer
+          format: int32
+          minimum: 0
+          description: 模板数据总行数
+          example: 3
+        successRows:
+          type: integer
+          format: int32
+          minimum: 0
+          description: 成功入库行数
+          example: 2
+        failedRows:
+          type: integer
+          format: int32
+          minimum: 0
+          description: 校验失败未入库行数
+          example: 1
+        errors:
+          type: array
+          description: 逐行逐列错误明细；全部成功时为空数组。一个行可能有多个列错误。
+          items:
+            $ref: '#/components/schemas/QuestionImportError'
+        submittedAt:
+          type: string
+          format: date-time
+          example: '2026-12-17T16:10:00+08:00'
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 校验完成时间；同步接口正常返回时非空
+          example: '2026-12-17T16:10:01+08:00'
+    QuestionPageData:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [records]
+          properties:
+            records:
+              type: array
+              description: 当前页题目（教师端含正确项）
+              items:
+                $ref: '#/components/schemas/QuestionData'
+    QuestionApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/QuestionData'
+    QuestionPageApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/QuestionPageData'
+    QuestionImportApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/QuestionImportResult'
+    PaperStatus:
+      type: string
+      description: 试卷状态；自动组卷成功返回 DRAFT 的不可变快照，PUBLISHED/ARCHIVED 为后续管理预留
+      enum: [DRAFT, PUBLISHED, ARCHIVED]
+      example: DRAFT
+    PaperRatioMetric:
+      type: string
+      description: 组卷比例口径：QUESTION_COUNT 题量配比；SCORE 分值配比
+      enum: [QUESTION_COUNT, SCORE]
+      example: QUESTION_COUNT
+    PaperRatioRuleInput:
+      type: object
+      required: [metric, questionType, targetRatio]
+      properties:
+        metric:
+          $ref: '#/components/schemas/PaperRatioMetric'
+        questionType:
+          $ref: '#/components/schemas/QuestionType'
+        targetRatio:
+          type: number
+          format: double
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 1
+          description: 目标比例小数，范围 (0,1]；例如 60% 写 0.60（数据库 DECIMAL(6,4)）
+          example: 0.60
+    PaperAssembleRequest:
+      type: object
+      required: [courseId, title, totalQuestionCount, totalScore, ratioRules]
+      properties:
+        courseId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: 从该课程的 ACTIVE 题库中抽题
+          example: 10
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 试卷标题
+          example: 软件项目管理基础小测
+        description:
+          type: string
+          nullable: true
+          description: 试卷说明，可空
+          example: M1 核心闭环演示试卷
+        totalQuestionCount:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 200
+          description: 期望的总题量
+          example: 5
+        totalScore:
+          type: number
+          format: double
+          minimum: 0.01
+          description: 期望的试卷总分，最多两位小数；所选题目分值之和必须精确相等
+          example: 100.00
+        ratioRules:
+          type: array
+          minItems: 1
+          maxItems: 4
+          description: 比例约束。同一 metric 下 questionType 不重复，各题型 targetRatio 之和必须为 1.0000；可只给一种口径，也可同时给两种口径。
+          items:
+            $ref: '#/components/schemas/PaperRatioRuleInput'
+    PaperRatioRuleData:
+      type: object
+      required: [metric, questionType, targetRatio, actualRatio, satisfied]
+      properties:
+        metric:
+          $ref: '#/components/schemas/PaperRatioMetric'
+        questionType:
+          $ref: '#/components/schemas/QuestionType'
+        targetRatio:
+          type: number
+          format: double
+          description: 教师设定的目标比例
+          example: 0.60
+        actualRatio:
+          type: number
+          format: double
+          description: 服务端依据实际组卷题量/分值复算出的比例
+          example: 0.60
+        satisfied:
+          type: boolean
+          description: 实际比例是否满足目标（在约定精度内）；成功的组卷结果均为 true
+          example: true
+    PaperQuestionOptionSnapshot:
+      type: object
+      description: 固化到试卷中的选项快照（教师端可见 correct 标记）
+      required: [optionKey, optionText, isCorrect, sortOrder]
+      properties:
+        optionKey:
+          type: string
+          example: A
+        optionText:
+          type: string
+          example: 仅项目章程
+        isCorrect:
+          type: boolean
+          description: 是否为正确选项；来自组卷时题库快照
+          example: false
+        sortOrder:
+          type: integer
+          format: int32
+          minimum: 0
+          example: 0
+    PaperQuestionData:
+      type: object
+      required: [id, questionId, questionType, choiceMode, stem, referenceAnswer, options, score, sortOrder]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: 试卷题目快照主键（不是题库题目 ID），后续作答/批改使用此 ID
+          example: 101
+        questionId:
+          type: integer
+          format: int64
+          description: 来源题库题目主键，仅用于追溯
+          example: 301
+        questionType:
+          $ref: '#/components/schemas/QuestionType'
+        choiceMode:
+          type: string
+          enum: [SINGLE, MULTIPLE]
+          nullable: true
+          description: 简答题为 null
+          example: SINGLE
+        stem:
+          type: string
+          description: 组卷时固化的题干
+          example: 下列哪一项是项目范围基准的组成部分？
+        referenceAnswer:
+          type: string
+          nullable: true
+          description: 简答题参考要点快照；选择题为 null
+          example: null
+        options:
+          type: array
+          description: 选择题选项快照；简答题为空数组
+          items:
+            $ref: '#/components/schemas/PaperQuestionOptionSnapshot'
+        score:
+          type: number
+          format: double
+          exclusiveMinimum: true
+          minimum: 0
+          description: 本题在该试卷中的满分，最多两位小数
+          example: 2.00
+        sortOrder:
+          type: integer
+          format: int32
+          minimum: 0
+          description: 题目在试卷内的顺序
+          example: 0
+    PaperData:
+      type: object
+      required:
+        - id
+        - courseId
+        - title
+        - description
+        - totalScore
+        - status
+        - questionCount
+        - ratioRules
+        - questions
+        - createdBy
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: 试卷主键
+          example: 21
+        courseId:
+          type: integer
+          format: int64
+          description: 所属课程主键
+          example: 10
+        title:
+          type: string
+          description: 试卷标题
+          example: 软件项目管理基础小测
+        description:
+          type: string
+          nullable: true
+          description: 试卷说明
+          example: M1 核心闭环演示试卷
+        totalScore:
+          type: number
+          format: double
+          description: 试卷总分，等于所有快照题分值之和
+          example: 100.00
+        status:
+          $ref: '#/components/schemas/PaperStatus'
+        questionCount:
+          type: integer
+          format: int32
+          minimum: 1
+          description: 快照题目数量
+          example: 5
+        ratioRules:
+          type: array
+          description: 每条目标规则及实际比例复算结果
+          items:
+            $ref: '#/components/schemas/PaperRatioRuleData'
+        questions:
+          type: array
+          description: 固化的题目快照，按 sortOrder 升序
+          items:
+            $ref: '#/components/schemas/PaperQuestionData'
+        createdBy:
+          type: integer
+          format: int64
+          nullable: true
+          description: 组卷操作人用户 ID
+          example: 2
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-17T16:20:00+08:00'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-12-17T16:20:00+08:00'
+    PaperApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/PaperData'
+    ExamStatus:
+      type: string
+      description: 在线小测验可用状态（与成绩发布状态无关）；DRAFT 草稿、ACTIVE 可作答、CLOSED 已关闭终态
+      enum: [DRAFT, ACTIVE, CLOSED]
+      example: ACTIVE
+    ExamCreateRequest:
+      type: object
+      required: [courseId, paperId, title]
+      properties:
+        courseId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: 所属课程主键，须与试卷所属课程一致
+          example: 10
+        paperId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: 已固化试卷主键
+          example: 21
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 测验标题
+          example: 软件项目管理基础小测
+        description:
+          type: string
+          nullable: true
+          description: 测验说明，可空
+          example: 覆盖范围管理与进度管理基础
+        startAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 允许开始作答时间（+08:00），可空表示不限制开始时间；与 endAt 同时存在时必须早于 endAt
+          example: '2026-12-17T18:00:00+08:00'
+        endAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 作答截止时间（+08:00），可空表示不限制截止时间
+          example: '2026-12-18T18:00:00+08:00'
+        durationMinutes:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 600
+          nullable: true
+          description: 作答时长（分钟），可空；到时校验由后续实现按服务端时间执行
+          example: 30
+    ExamData:
+      type: object
+      required:
+        - id
+        - courseId
+        - paperId
+        - title
+        - description
+        - startAt
+        - endAt
+        - durationMinutes
+        - status
+        - fullScore
+        - questionCount
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: 测验主键
+          example: 8
+        courseId:
+          type: integer
+          format: int64
+          description: 所属课程主键
+          example: 10
+        paperId:
+          type: integer
+          format: int64
+          description: 引用的固化试卷主键
+          example: 21
+        title:
+          type: string
+          description: 测验标题
+          example: 软件项目管理基础小测
+        description:
+          type: string
+          nullable: true
+          description: 测验说明
+          example: 覆盖范围管理与进度管理基础
+        startAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 允许开始时间（+08:00）
+          example: '2026-12-17T18:00:00+08:00'
+        endAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 作答截止时间（+08:00）
+          example: '2026-12-18T18:00:00+08:00'
+        durationMinutes:
+          type: integer
+          format: int32
+          nullable: true
+          description: 作答时长（分钟）
+          example: 30
+        status:
+          $ref: '#/components/schemas/ExamStatus'
+        fullScore:
+          type: number
+          format: double
+          description: 试卷满分
+          example: 100.00
+        questionCount:
+          type: integer
+          format: int32
+          minimum: 1
+          description: 试卷题目数
+          example: 5
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-17T16:30:00+08:00'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-12-17T16:30:00+08:00'
+    ExamStatusUpdateRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          description: 目标状态，只能是 ACTIVE 或 CLOSED；CLOSED 后不可再变
+          enum: [ACTIVE, CLOSED]
+          example: ACTIVE
+    StudentQuestionOption:
+      type: object
+      description: 学员答题时可见的选项，不包含 isCorrect 等答案信息
+      required: [optionKey, optionText]
+      properties:
+        optionKey:
+          type: string
+          example: A
+        optionText:
+          type: string
+          example: 仅项目章程
+    StudentQuestionData:
+      type: object
+      description: 学员答题时看到的固化题目快照，不含正确答案、参考要点或解析
+      required: [paperQuestionId, questionType, choiceMode, stem, score, options]
+      properties:
+        paperQuestionId:
+          type: integer
+          format: int64
+          description: 试卷题目快照主键，提交答案时对应此 ID
+          example: 101
+        questionType:
+          $ref: '#/components/schemas/QuestionType'
+        choiceMode:
+          type: string
+          enum: [SINGLE, MULTIPLE]
+          nullable: true
+          description: CHOICE 为 SINGLE/MULTIPLE；SHORT_ANSWER 为 null
+          example: SINGLE
+        stem:
+          type: string
+          description: 题干
+          example: 下列哪一项是项目范围基准的组成部分？
+        score:
+          type: number
+          format: double
+          description: 本题满分
+          example: 2.00
+        options:
+          type: array
+          description: 选择题的选项（不含正确性）；简答题为空数组
+          items:
+            $ref: '#/components/schemas/StudentQuestionOption'
+    AttemptData:
+      type: object
+      description: 学员开始/继续答题的答卷视图，不含任何成绩或答案解析
+      required: [id, examId, examTitle, status, startedAt, submittedAt, durationMinutes, endAt, questions]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: 答卷主键（后续提交使用）
+          example: 31
+        examId:
+          type: integer
+          format: int64
+          description: 测验主键
+          example: 8
+        examTitle:
+          type: string
+          description: 测验标题
+          example: 软件项目管理基础小测
+        status:
+          type: string
+          description: 答卷生命周期状态；SUBMITTED 后只读
+          enum: [IN_PROGRESS, SUBMITTED]
+          example: IN_PROGRESS
+        startedAt:
+          type: string
+          format: date-time
+          description: 开始作答时间（+08:00）
+          example: '2026-12-17T18:05:00+08:00'
+        submittedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 交卷时间；未提交为 null
+          example: null
+        durationMinutes:
+          type: integer
+          format: int32
+          nullable: true
+          description: 测验限时（分钟）
+          example: 30
+        endAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 测验统一截止时间（+08:00），可空
+          example: '2026-12-18T18:00:00+08:00'
+        questions:
+          type: array
+          description: 固化题目快照（不含正确答案与解析）
+          items:
+            $ref: '#/components/schemas/StudentQuestionData'
+    AnswerSubmission:
+      type: object
+      description: |
+        单题作答。条件规则：选择题必须提供 selectedOptionKeys 数组（数组可为空表示未选，元素为选项 key，不得重复且须属于该题快照），不得提交 answerText；简答题只提交 answerText（可为空字符串或 null 表示未作答），不得提交 selectedOptionKeys 或传 null。
+      required: [paperQuestionId]
+      properties:
+        paperQuestionId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: 该测验快照中的试卷题目 ID
+          example: 101
+        selectedOptionKeys:
+          type: array
+          nullable: true
+          uniqueItems: true
+          description: 选择题所选选项 key 列表；多选题可多选，未作答传 []
+          items:
+            type: string
+            maxLength: 8
+          example: [B]
+        answerText:
+          type: string
+          nullable: true
+          description: 简答题文本答案；可空，系统不会对其自动评分
+          example: null
+    SubmitAttemptRequest:
+      type: object
+      required: [answers]
+      properties:
+        answers:
+          type: array
+          maxItems: 200
+          description: 本次提交的全部作答；paperQuestionId 不得重复，每个 ID 必须属于该测验快照。未包含的题按未作答处理。
+          items:
+            $ref: '#/components/schemas/AnswerSubmission'
+    AttemptSubmitResult:
+      type: object
+      description: 交卷回执（幂等）；不含分数、正确性、批改状态或答案解析
+      required: [attemptId, status, submittedAt]
+      properties:
+        attemptId:
+          type: integer
+          format: int64
+          description: 答卷主键
+          example: 31
+        status:
+          type: string
+          enum: [SUBMITTED]
+          description: 已提交
+          example: SUBMITTED
+        submittedAt:
+          type: string
+          format: date-time
+          description: 首次交卷时间（+08:00）；重复提交返回相同值
+          example: '2026-12-17T18:15:30+08:00'
+    GradeStatus:
+      type: string
+      description: 小测验成绩状态；PENDING_REVIEW 待批改、PENDING_PUBLISH 待发布、PUBLISHED 已发布
+      enum: [PENDING_REVIEW, PENDING_PUBLISH, PUBLISHED]
+      example: PENDING_PUBLISH
+    AnswerGradingStatus:
+      type: string
+      description: 单题评分方式；选择题只能 AUTO_GRADED，简答题只能 PENDING_REVIEW 或 MANUALLY_GRADED
+      enum: [AUTO_GRADED, PENDING_REVIEW, MANUALLY_GRADED]
+      example: PENDING_REVIEW
+    AttemptSummary:
+      type: object
+      description: 教师端查看的已提交答卷与成绩状态摘要
+      required:
+        - attemptId
+        - examId
+        - studentId
+        - studentUsername
+        - studentDisplayName
+        - submittedAt
+        - gradeStatus
+        - objectiveScore
+        - subjectiveScore
+        - totalScore
+        - publishedAt
+      properties:
+        attemptId:
+          type: integer
+          format: int64
+          description: 答卷主键
+          example: 31
+        examId:
+          type: integer
+          format: int64
+          description: 测验主键
+          example: 8
+        studentId:
+          type: integer
+          format: int64
+          description: 作答学员主键
+          example: 3
+        studentUsername:
+          type: string
+          description: 作答学员用户名
+          example: student01
+        studentDisplayName:
+          type: string
+          description: 作答学员展示名称
+          example: 演示学员
+        submittedAt:
+          type: string
+          format: date-time
+          description: 交卷时间（+08:00）
+          example: '2026-12-17T18:15:30+08:00'
+        gradeStatus:
+          $ref: '#/components/schemas/GradeStatus'
+        objectiveScore:
+          type: number
+          format: double
+          description: 选择题自动评分合计
+          example: 60.00
+        subjectiveScore:
+          type: number
+          format: double
+          nullable: true
+          description: 简答题人工给分合计；PENDING_REVIEW 时为 null，无简答题待发布时为 0.00
+          example: 18.00
+        totalScore:
+          type: number
+          format: double
+          nullable: true
+          description: 小测验总分；待批改时为 null
+          example: 78.00
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 教师确认发布时间；未发布为 null
+          example: '2026-12-17T17:05:00+08:00'
+    ReviewAnswerData:
+      type: object
+      description: 教师批改页的单题详情（含答案/正确项/参考要点，学员无权访问）
+      required:
+        - answerId
+        - paperQuestionId
+        - questionType
+        - choiceMode
+        - stem
+        - fullScore
+        - options
+        - selectedOptionKeys
+        - answerText
+        - isCorrect
+        - referenceAnswer
+        - gradingStatus
+        - awardedScore
+        - teacherComment
+        - gradedBy
+        - gradedAt
+      properties:
+        answerId:
+          type: integer
+          format: int64
+          description: 答案记录主键，人工批改接口使用
+          example: 901
+        paperQuestionId:
+          type: integer
+          format: int64
+          description: 试卷题目快照主键
+          example: 101
+        questionType:
+          $ref: '#/components/schemas/QuestionType'
+        choiceMode:
+          type: string
+          enum: [SINGLE, MULTIPLE]
+          nullable: true
+          description: 简答题为 null
+          example: SINGLE
+        stem:
+          type: string
+          description: 题干快照
+          example: 下列哪一项是项目范围基准的组成部分？
+        fullScore:
+          type: number
+          format: double
+          description: 本题在试卷中的满分
+          example: 2.00
+        options:
+          type: array
+          description: 选择题选项快照（含 isCorrect）；简答题为空数组
+          items:
+            $ref: '#/components/schemas/PaperQuestionOptionSnapshot'
+        selectedOptionKeys:
+          type: array
+          nullable: true
+          description: 学员选择的选择题选项 key 列表（未作答为 []）；简答题为 null
+          items:
+            type: string
+          example: [B]
+        answerText:
+          type: string
+          nullable: true
+          description: 学员提交的简答题文本；选择题为 null
+          example: null
+        isCorrect:
+          type: boolean
+          nullable: true
+          description: 选择题是否完全正确；简答题为 null（没有自动正误判定）
+          example: true
+        referenceAnswer:
+          type: string
+          nullable: true
+          description: 简答题参考要点快照；选择题为 null
+          example: null
+        gradingStatus:
+          $ref: '#/components/schemas/AnswerGradingStatus'
+        awardedScore:
+          type: number
+          format: double
+          nullable: true
+          description: 本题已给分值；待批改简答题为 null
+          example: 2.00
+        teacherComment:
+          type: string
+          maxLength: 1000
+          nullable: true
+          description: 教师评语，可空
+          example: null
+        gradedBy:
+          type: integer
+          format: int64
+          nullable: true
+          description: 人工批改教师 ID；选择题自动评分与未批改简答题为 null
+          example: null
+        gradedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 最近一次人工批改时间（+08:00）；选择题与未批改简答题为 null
+          example: null
+    AttemptReviewData:
+      type: object
+      description: 教师端完整答卷批改详情
+      required:
+        - attemptId
+        - examId
+        - examTitle
+        - studentId
+        - studentUsername
+        - studentDisplayName
+        - startedAt
+        - submittedAt
+        - gradeStatus
+        - objectiveScore
+        - subjectiveScore
+        - totalScore
+        - fullScore
+        - publishedAt
+        - publishedBy
+        - answers
+      properties:
+        attemptId:
+          type: integer
+          format: int64
+          example: 31
+        examId:
+          type: integer
+          format: int64
+          example: 8
+        examTitle:
+          type: string
+          example: 软件项目管理基础小测
+        studentId:
+          type: integer
+          format: int64
+          example: 3
+        studentUsername:
+          type: string
+          example: student01
+        studentDisplayName:
+          type: string
+          example: 演示学员
+        startedAt:
+          type: string
+          format: date-time
+          example: '2026-12-17T18:05:00+08:00'
+        submittedAt:
+          type: string
+          format: date-time
+          example: '2026-12-17T18:15:30+08:00'
+        gradeStatus:
+          $ref: '#/components/schemas/GradeStatus'
+        objectiveScore:
+          type: number
+          format: double
+          example: 60.00
+        subjectiveScore:
+          type: number
+          format: double
+          nullable: true
+          example: 18.00
+        totalScore:
+          type: number
+          format: double
+          nullable: true
+          example: 78.00
+        fullScore:
+          type: number
+          format: double
+          example: 100.00
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: '2026-12-17T17:05:00+08:00'
+        publishedBy:
+          type: integer
+          format: int64
+          nullable: true
+          description: 确认发布的教师/管理员用户 ID
+          example: 2
+        answers:
+          type: array
+          description: 按试卷题目顺序返回的逐题答案与评分信息
+          items:
+            $ref: '#/components/schemas/ReviewAnswerData'
+    GradeShortAnswerRequest:
+      type: object
+      required: [score]
+      properties:
+        score:
+          type: number
+          format: double
+          minimum: 0
+          description: 给分，不超过该题满分，最多两位小数；由服务端校验上限
+          example: 18.00
+        comment:
+          type: string
+          maxLength: 1000
+          nullable: true
+          description: 教师评语，可空
+          example: 要点完整，表述清晰。
+        reason:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: 改分原因；首次给分可空，发布前再次修改已给分数时必须非空
+          example: 首次批改
+    ShortAnswerGradeResult:
+      type: object
+      description: 简答题评分/改分后该答卷的最新评分汇总（教师端）
+      required: [attemptId, answerId, awardedScore, gradingStatus, gradeStatus, objectiveScore, subjectiveScore, totalScore]
+      properties:
+        attemptId:
+          type: integer
+          format: int64
+          example: 31
+        answerId:
+          type: integer
+          format: int64
+          example: 901
+        awardedScore:
+          type: number
+          format: double
+          description: 本次给分
+          example: 18.00
+        gradingStatus:
+          type: string
+          enum: [MANUALLY_GRADED]
+          description: 简答题答案已由教师人工给分
+          example: MANUALLY_GRADED
+        gradeStatus:
+          $ref: '#/components/schemas/GradeStatus'
+        objectiveScore:
+          type: number
+          format: double
+          example: 60.00
+        subjectiveScore:
+          type: number
+          format: double
+          nullable: true
+          description: 全部简答题均批改后为各简答题得分之和，否则为 null
+          example: 18.00
+        totalScore:
+          type: number
+          format: double
+          nullable: true
+          description: 全部简答题均批改后为客观分+主观分，否则为 null
+          example: 78.00
+    PublishGradesRequest:
+      type: object
+      properties:
+        attemptIds:
+          type: array
+          nullable: true
+          minItems: 1
+          uniqueItems: true
+          description: 要发布的答卷 ID；省略或 null 表示发布该测验下全部 PENDING_PUBLISH 成绩。传入时所有 ID 必须属于该测验且处于 PENDING_PUBLISH。
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+          example: [31, 32]
+        reason:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: 发布说明/原因，写入 GRADE_PUBLISHED 审计日志
+          example: 核对批改无误，确认发布。
+    PublishGradesResult:
+      type: object
+      required: [examId, publishedCount, publishedAttemptIds, publishedAt]
+      properties:
+        examId:
+          type: integer
+          format: int64
+          example: 8
+        publishedCount:
+          type: integer
+          format: int32
+          minimum: 1
+          description: 本次发布的成绩条数
+          example: 2
+        publishedAttemptIds:
+          type: array
+          description: 本次已发布的答卷 ID
+          items:
+            type: integer
+            format: int64
+          example: [31, 32]
+        publishedAt:
+          type: string
+          format: date-time
+          description: 服务端确认发布时间（+08:00）
+          example: '2026-12-17T19:05:00+08:00'
+    StudentGradeData:
+      type: object
+      description: 学员可见的已发布在线小测验成绩；不包含未发布、期末、加权总评或预警字段
+      required:
+        - gradeId
+        - attemptId
+        - examId
+        - examTitle
+        - courseId
+        - courseTitle
+        - objectiveScore
+        - subjectiveScore
+        - totalScore
+        - fullScore
+        - status
+        - publishedAt
+      properties:
+        gradeId:
+          type: integer
+          format: int64
+          description: 成绩主键
+          example: 41
+        attemptId:
+          type: integer
+          format: int64
+          description: 本人答卷主键
+          example: 31
+        examId:
+          type: integer
+          format: int64
+          description: 在线小测验主键
+          example: 8
+        examTitle:
+          type: string
+          description: 测验标题
+          example: 软件项目管理基础小测
+        courseId:
+          type: integer
+          format: int64
+          description: 课程主键
+          example: 10
+        courseTitle:
+          type: string
+          description: 课程标题
+          example: 软件项目管理
+        objectiveScore:
+          type: number
+          format: double
+          description: 选择题自动评分合计
+          example: 60.00
+        subjectiveScore:
+          type: number
+          format: double
+          description: 简答题教师人工给分合计；无简答题为 0.00
+          example: 18.00
+        totalScore:
+          type: number
+          format: double
+          description: 小测验总分 = objectiveScore + subjectiveScore
+          example: 78.00
+        fullScore:
+          type: number
+          format: double
+          description: 该试卷满分
+          example: 100.00
+        status:
+          type: string
+          enum: [PUBLISHED]
+          description: 已发布可见
+          example: PUBLISHED
+        publishedAt:
+          type: string
+          format: date-time
+          description: 教师确认发布时间（+08:00）
+          example: '2026-12-17T19:05:00+08:00'
+    ExamPageData:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [records]
+          properties:
+            records:
+              type: array
+              items:
+                $ref: '#/components/schemas/ExamData'
+    AttemptSummaryPageData:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [records]
+          properties:
+            records:
+              type: array
+              items:
+                $ref: '#/components/schemas/AttemptSummary'
+    GradePageData:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [records]
+          properties:
+            records:
+              type: array
+              description: 仅本人已发布的在线小测验成绩
+              items:
+                $ref: '#/components/schemas/StudentGradeData'
+    ExamApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/ExamData'
+    ExamPageApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/ExamPageData'
+    AttemptApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/AttemptData'
+    AttemptSubmitApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/AttemptSubmitResult'
+    AttemptSummaryPageApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/AttemptSummaryPageData'
+    AttemptReviewApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/AttemptReviewData'
+    ShortAnswerGradeApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/ShortAnswerGradeResult'
+    PublishGradesApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/PublishGradesResult'
+    GradePageApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/GradePageData'

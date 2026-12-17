@@ -1,0 +1,12 @@
+# 生产配置：不加载 dev 演示账号迁移，不读取本地 .env 文件；敏感参数必须由部署环境注入。
+# SPM_JWT_SECRET、SPM_DB_USERNAME、SPM_DB_PASSWORD、SPM_DB_PATH 均无仓库内真实默认值。
+spring:
+  flyway:
+    locations:
+      - classpath:db/migration
+
+logging:
+  level:
+    root: INFO
+    com.spm: INFO
+    org.springframework.security: WARN

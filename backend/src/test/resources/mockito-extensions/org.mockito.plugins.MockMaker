@@ -1,0 +1,3 @@
+# 本项目的自动化测试不使用 Mockito mock；Spring Boot 测试监听器仍会初始化 Mockito。
+# 部分受控 Windows 环境禁止 JVM 自附加（inline mock maker），改用无需附加的 subclass mock maker。
+org.mockito.internal.creation.bytebuddy.SubclassByteBuddyMockMaker
