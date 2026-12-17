@@ -1,0 +1,69 @@
+:root {
+  color-scheme: light;
+  font-family:
+    "Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  color: #16253b;
+  background: #f3f6fa;
+
+  --spm-ink: #10233f;
+  --spm-muted: #627187;
+  --spm-line: #e4eaf1;
+  --spm-teal: #0f766e;
+  --spm-teal-bright: #5eead4;
+
+  --el-color-primary: #0f766e;
+  --el-color-primary-light-3: #33968e;
+  --el-color-primary-light-5: #6cb5af;
+  --el-color-primary-light-7: #a4d3cf;
+  --el-color-primary-light-8: #c6e4e1;
+  --el-color-primary-light-9: #eaf6f4;
+  --el-color-primary-dark-2: #0b5d57;
+  --el-border-radius-base: 10px;
+  --el-font-family:
+    "Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  min-width: 320px;
+  background: #f3f6fa;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+code {
+  font-family: "JetBrains Mono", "Cascadia Code", Consolas, "SFMono-Regular", monospace;
+}
+
+::selection {
+  color: #062a27;
+  background: #99f6e4;
+}
+
+:focus-visible {
+  outline: 3px solid rgba(13, 148, 136, 0.45);
+  outline-offset: 2px;
+}
