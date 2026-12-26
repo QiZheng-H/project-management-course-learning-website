@@ -2,6 +2,7 @@ package com.spm.auth.service;
 
 import com.spm.auth.dto.LoginRequest;
 import com.spm.auth.dto.LoginResponse;
+import com.spm.auth.dto.RegisterRequest;
 import com.spm.auth.dto.UserInfoResponse;
 import com.spm.auth.security.UserPrincipal;
 import com.spm.user.service.UserAccountService;
@@ -26,7 +27,7 @@ public class AuthService {
     }
 
     public LoginResponse login(LoginRequest request) {
-        String normalizedUsername = request.username().trim();
+        String normalizedUsername = request.username().trim().toLowerCase(java.util.Locale.ROOT);
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(normalizedUsername, request.password()));
         UserPrincipal principal = (UserPrincipal) authentication.getPrincipal();
@@ -40,6 +41,12 @@ public class AuthService {
     public UserInfoResponse currentUser(UserPrincipal principal) {
         UserPrincipal freshPrincipal = userAccountService.loadUserByUsername(principal.getUsername());
         return toUserInfo(freshPrincipal);
+    }
+
+    public UserInfoResponse register(RegisterRequest request) {
+        UserPrincipal principal = userAccountService.registerStudent(
+                request.username(), request.password(), request.displayName());
+        return toUserInfo(principal);
     }
 
     private UserInfoResponse toUserInfo(UserPrincipal principal) {

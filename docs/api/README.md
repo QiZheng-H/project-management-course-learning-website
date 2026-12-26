@@ -1,6 +1,6 @@
 # API 契约（docs/api）
 
-> **状态：v1 已产出（D3，2026-12-17），基本校验通过。** 以 [openapi-v1.yaml](openapi-v1.yaml) 为唯一事实来源。当前契约共 **30 个操作**：**3 个 D3 已实现并注册**，**27 个 M1 待实现**（均带 `x-implementation-status: pending-m1`，所属标签含“M1 待实现”）。变更记录见 [CHANGELOG.md](CHANGELOG.md)。
+> **状态：v1.1.0（2026-12-26 修订稿，待组会追认），Redocly 校验通过。** 以 [openapi-v1.yaml](openapi-v1.yaml) 为唯一事实来源。当前契约共 **31 个操作**：**4 个已实现**（D3 的登录/当前用户/权限探针 + 2026-12-26 新增的公开学员自助注册），**27 个 M1 待实现**（均带 `x-implementation-status: pending-m1`，所属标签含“M1 待实现”）。变更记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 文件
 
@@ -8,19 +8,20 @@
 |:---|:---|
 | `openapi-v1.yaml` | OpenAPI 3.0.3 契约：路径、方法、`operationId`、请求/响应 schema、必填/可空、示例、错误响应、鉴权、`x-implementation-status`、`x-required-roles` |
 | `README.md` | 本说明：实现矩阵、约定、错误码、校验方式与边界 |
-| `CHANGELOG.md` | 契约版本变更记录；D3 初始 v1.0.0 |
+| `CHANGELOG.md` | 契约版本变更记录；D3 初始 v1.0.0，2026-12-26 v1.1.0 修订稿 |
 
 ## 实现状态矩阵
 
-### 已实现（D3，实际可调用）
+### 已实现（实际可调用）
 
 | 方法 | 路径 | 权限 | 说明 |
 |:---|:---|:---|:---|
+| `POST` | `/api/v1/auth/register` | 公开 | 学员自助注册（2026-12-26）：`RegisterRequest` 含 `username/password/displayName`；用户名以字母开头、4–32 位字母/数字/下划线（保存转小写），密码 8–64 位可见 ASCII 且含字母与数字、不允许空白，展示名去首尾空白后 1–100 字符；创建 `STUDENT` 账号（BCrypt 密码）并绑定唯一 `STUDENT` 角色，返回 201 与 `UserInfoResponse`（不含 token）；用户名重复（忽略大小写）返回 409 / 40901 |
 | `POST` | `/api/v1/auth/login` | 公开 | 用户名/密码登录，返回 JWT 与含角色的用户信息 |
 | `GET` | `/api/v1/auth/me` | 任意已登录角色 | 必需 `Authorization: Bearer <token>`；返回当前真实用户及角色 |
 | `GET` | `/api/v1/auth/admin/access-check` | `ADMIN` | D3 方法级权限探针；学员/教师返回 403，管理员返回真实身份；不是 M1 业务接口 |
 
-此外，`GET /actuator/health` 已由 Actuator 实现并可公开访问（返回 `{"status":"UP"}`），它不在 `/api/v1` 下、不套用业务统一响应体，因此不列入本 OpenAPI 的 `paths`。实际运行中的 Swagger 只扫描认证控制器，只展示上表三个接口，不展示 Actuator、测试控制器或待实现接口。
+此外，`GET /actuator/health` 已由 Actuator 实现并可公开访问（返回 `{"status":"UP"}`），它不在 `/api/v1` 下、不套用业务统一响应体，因此不列入本 OpenAPI 的 `paths`。运行时 SpringDoc 扫描应用控制器（含认证与用户模块），只展示上表四个已实现的认证接口，不展示 Actuator、测试控制器或待实现接口。
 
 ### M1 待实现（仅契约，本轮未编码、不可调用）
 
@@ -39,7 +40,7 @@
 
 - **前缀与格式**：`/api/v1`，REST 风格 + JSON（UTF-8）。本地 `servers` 使用相对 URL `/`，浏览器经 Vite 开发代理访问 `http://localhost:8080`；生产经 Nginx 同源反向代理。
 - **统一响应**：`{"code": 0, "message": "success", "data": {...}}`；业务失败使用非零 `code` 且 HTTP 状态码一致，`data` 为 `null`。响应体不返回堆栈、SQL、表名或内部异常消息。响应头 `X-Request-Id` 用于服务端日志关联。
-- **鉴权**：全局 `bearerAuth`（HTTP Bearer/JWT）；仅登录与健康检查公开。未登录/无效令牌 401；已登录但角色、课程归属或数据归属不允许返回 403（或为防枚举按 404）。各操作 `x-required-roles` 给出角色约束，数据级范围在描述中说明。
+- **鉴权**：全局 `bearerAuth`（HTTP Bearer/JWT）；仅注册、登录与健康检查公开。未登录/无效令牌 401；已登录但角色入口不符，或在可见资源上细粒度权限不足返回 403；资源不存在或按数据范围不可见返回 404（B-05 提案口径，待课程/测试模块评审）。各操作 `x-required-roles` 给出角色约束，数据级范围在描述中说明。
 - **分页**：统一 `data = {records, total, page, size}`；`page` 从 1、`size` 默认 10、最大 100；`total` 为满足条件的总记录数。
 - **时间**：东八区 `Asia/Shanghai`，ISO 8601 带偏移，例如 `2026-12-17T15:30:00+08:00`；不返回无时区歧义的本地字符串。
 - **分数**：十进制 `DECIMAL(8,2)`，最多两位小数，OpenAPI `number/double`。只涉及在线小测验的客观分、主观分、总分与试卷满分。
@@ -57,7 +58,7 @@
 | 40301 | 403 | 已登录但角色/数据范围不允许 | 是 |
 | 40401 | 404 | 资源不存在或按数据范围不可见 | 是 |
 | 40501 | 405 | HTTP 方法不支持 | 是 |
-| 40901 | 409 | 资源状态或唯一性冲突 | 枚举已备，M1 使用 |
+| 40901 | 409 | 资源状态或唯一性冲突 | 是（注册用户名重复 409 / 40901；其余 M1 冲突场景待实现） |
 | 41501 | 415 | Content-Type 不支持 | 是 |
 | 42201 | 422 | 业务规则校验失败（如比例无解、超出题目满分、对选择题人工给分） | 枚举已备，M1 使用 |
 | 50001 | 500 | 系统异常（仅通用提示） | 是 |
@@ -70,7 +71,7 @@
 4. **题库批量导入**：`POST /questions/import` 使用 `.xlsx` multipart，同步逐行校验并返回 `QuestionImportResult`（批次 ID、状态 `COMPLETED/PARTIAL/FAILED`、成功/失败行数、行号/列名/原因/原值）。部分有效时仅有效行入库，错误行不入库；无有效行返回 `FAILED` 也保留错误明细，不静默丢弃脏数据。具体模板列名待 Q-04 冻结，请求/响应结构已在契约中固定。
 5. **比例组卷与快照**：`POST /papers/assemble` 接受总题量、目标总分与 `QUESTION_COUNT` / `SCORE` 口径的题型比例规则；同一口径下比例之和为 1，返回实际比例与 `satisfied` 复算结果。组卷成功即固化 `paper_question` 题干/选项/答案/分值快照，后续题库修改不影响历史试卷、答卷与成绩；无解时 422 不创建残缺试卷。
 6. **教师批改留痕**：`PUT /attempts/{attemptId}/answers/{answerId}/grade` 只允许简答题；首次给分写 `SHORT_ANSWER_GRADED`，发布前改分必须提供原因并写 `SHORT_ANSWER_REGRADED`（旧值/新值/操作人/时间），全部批改完成后转为 `PENDING_PUBLISH`，不会自动发布。
-7. **范围之外**：不设计期末成绩、加权总评、预警、退选课、资源上传/预览、邮件通知。成绩只管理在线小测验；R04/M2 另行补充契约版本。
+7. **范围之外**：不设计期末成绩、加权总评、预警、退选课、资源上传/预览、邮件通知，也不设计成绩导入、汇总统计、导出。成绩只管理在线小测验（核定、发布、查询与核对）；R04/M2 另行补充契约版本。
 
 ## 校验方式与运行时文档
 
@@ -87,6 +88,6 @@ npm exec --yes --package=@redocly/cli@2.94.0 -- redocly lint docs/api/openapi-v1
 - OpenAPI JSON：`http://localhost:8080/v3/api-docs`
 - 健康检查：`http://localhost:8080/actuator/health`
 
-运行时 SpringDoc 只包含已实现并注册的认证接口；`openapi-v1.yaml` 是设计/评审契约，涵盖 M1 待实现内容。修改契约须提前 1 天公告并同步前后端代码、测试、ER 与迁移；`V1` 冻结后不可直接手改。
+运行时 SpringDoc 只包含已实现并注册的四个认证接口；`openapi-v1.yaml` 是设计/评审契约，涵盖 M1 待实现内容。修改契约须提前 1 天公告并同步前后端代码、测试、ER 与迁移；`V1` 冻结后不可直接手改。
 
-详细技术依据见[技术路线决议 v1.2](../../deliverables/SPM-8/kickoff/SPM-8%20项目启动会纪要暨技术路线决议.md) 4.4 节与[需求确认记录](../../deliverables/SPM-8/requirements/SPM-8%20需求确认记录.md)。
+详细技术依据见[项目启动会纪要暨技术路线决议 v1.3 修订稿](../../deliverables/SPM-8/kickoff/SPM-8%20项目启动会纪要暨技术路线决议.md) 4.4 节与[需求确认记录 v1.1 修订稿](../../deliverables/SPM-8/requirements/SPM-8%20需求确认记录.md)；两修订稿待组会追认，已发布基线为 v1.2 / v1.0。

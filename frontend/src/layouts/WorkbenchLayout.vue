@@ -1,73 +1,25 @@
 <script setup lang="ts">
-import { computed, markRaw, onMounted, ref, type Component } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   CircleCheck,
   Clock,
   DataBoard,
-  EditPen,
   Lock,
-  Reading,
-  Setting,
   SwitchButton,
   UserFilled,
 } from '@element-plus/icons-vue'
+import { getRoleMenu } from '@/config/menu'
+import { roleConfigs } from '@/config/workbench'
+import type { ModuleMenuItem } from '@/router/modules'
 import { useAuthStore } from '@/stores/auth'
 import type { RoleCode } from '@/types/auth'
 import { getErrorMessage } from '@/utils/request'
 
-interface WorkbenchConfig {
-  roleLabel: string
-  eyebrow: string
-  headline: string
-  summary: string
-  icon: Component
-  nextSteps: string[]
-}
-
 const props = defineProps<{
   roleCode: RoleCode
 }>()
-
-const roleConfigs: Record<RoleCode, WorkbenchConfig> = {
-  STUDENT: {
-    roleLabel: '学员',
-    eyebrow: 'STUDENT WORKSPACE',
-    headline: '学员工作台',
-    summary: '从这里走进课程、完成在线小测验，并在教师确认发布后查看自己的小测成绩。',
-    icon: markRaw(Reading),
-    nextSteps: [
-      '浏览已发布课程，了解课程介绍、章节内容与教学团队',
-      '选课并进入课程学习空间',
-      '参加在线小测验，查询教师确认发布后的小测成绩',
-    ],
-  },
-  TEACHER: {
-    roleLabel: '教师',
-    eyebrow: 'TEACHER WORKSPACE',
-    headline: '教师工作台',
-    summary: '围绕所授课程维护教学内容与题库，按比例组卷，批改简答题并确认发布小测成绩。',
-    icon: markRaw(EditPen),
-    nextSteps: [
-      '编辑课程介绍、章节内容与教学团队',
-      '维护题库、按模板批量导入，并按比例约束组卷',
-      '批改简答题，确认发布在线小测成绩',
-    ],
-  },
-  ADMIN: {
-    roleLabel: '管理员',
-    eyebrow: 'ADMIN WORKSPACE',
-    headline: '管理员工作台',
-    summary: '维护平台账号、角色与基础数据，为课程教学与在线测验提供可靠的权限底座。',
-    icon: markRaw(Setting),
-    nextSteps: [
-      '维护用户账号与角色分配',
-      '维护课程与基础数据字典',
-      '按确认范围查看审计与运行信息',
-    ],
-  },
-}
 
 const roleLabels: Record<RoleCode, string> = {
   STUDENT: '学员',
@@ -75,11 +27,13 @@ const roleLabels: Record<RoleCode, string> = {
   ADMIN: '管理员',
 }
 
+const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const profileError = ref('')
 
 const config = computed(() => roleConfigs[props.roleCode])
+const roleMenu = computed(() => getRoleMenu(props.roleCode))
 const toneClass = computed(() => `workbench--${props.roleCode.toLowerCase()}`)
 const roleDisplay = computed(() =>
   auth.roles.map((role) => `${roleLabels[role] ?? role} ${role}`).join('、'),
@@ -88,6 +42,10 @@ const avatarText = computed(() => {
   const name = auth.user?.displayName?.trim() || auth.user?.username || 'SPM'
   return name.slice(0, 1).toUpperCase()
 })
+
+function getMenuTarget(item: ModuleMenuItem): string {
+  return item.status === 'available' ? item.routeName : item.plannedRouteName
+}
 
 async function refreshProfile(): Promise<void> {
   profileError.value = ''
@@ -164,6 +122,37 @@ onMounted(() => {
           </div>
         </div>
       </section>
+
+      <nav class="module-nav" aria-label="角色工作区菜单">
+        <div class="module-nav__heading">
+          <p class="panel__kicker">WORKSPACE MENU</p>
+          <span class="module-nav__hint">仅可进入已开放页面；M1 标记项为规划菜单，暂不可点击</span>
+        </div>
+        <div class="module-nav__items">
+          <template v-for="item in roleMenu" :key="item.key">
+            <router-link
+              v-if="item.status === 'available'"
+              :to="{ name: getMenuTarget(item) }"
+              class="module-nav__item"
+              :class="{ 'is-active': route.name === item.key }"
+              :title="item.description"
+            >
+              <el-icon :size="16"><component :is="item.icon" /></el-icon>
+              <span>{{ item.label }}</span>
+            </router-link>
+            <span
+              v-else
+              class="module-nav__item is-disabled"
+              aria-disabled="true"
+              :title="`${item.description}（M1 待实现）`"
+            >
+              <el-icon :size="16"><component :is="item.icon" /></el-icon>
+              <span>{{ item.label }}</span>
+              <em>待实现</em>
+            </span>
+          </template>
+        </div>
+      </nav>
 
       <el-alert
         v-if="profileError"
@@ -667,6 +656,89 @@ onMounted(() => {
   border: 0;
 }
 
+.module-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: 18px;
+  padding: 14px 18px;
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(223, 232, 238, 0.95);
+  border-radius: 18px;
+  box-shadow: 0 8px 22px rgba(16, 35, 63, 0.04);
+}
+
+.module-nav__heading {
+  min-width: 190px;
+}
+
+.module-nav__heading .panel__kicker {
+  margin-bottom: 4px;
+}
+
+.module-nav__hint {
+  color: #6f8194;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.module-nav__items {
+  display: flex;
+  flex: 1 1 420px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.module-nav__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  color: #3d566e;
+  font-size: 12.5px;
+  font-weight: 650;
+  text-decoration: none;
+  background: #ffffff;
+  border: 1px solid #e1e9f0;
+  border-radius: 10px;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.module-nav__item:hover {
+  color: var(--role-accent-strong);
+  background: var(--role-soft);
+  border-color: var(--role-border);
+}
+
+.module-nav__item.is-active {
+  color: var(--role-accent-strong);
+  background: var(--role-soft);
+  border-color: var(--role-border);
+}
+
+.module-nav__item.is-disabled {
+  color: #98a5b2;
+  cursor: not-allowed;
+  background: #f7f9fb;
+  border-color: #e8eef3;
+}
+
+.module-nav__item em {
+  margin-left: 1px;
+  padding-left: 6px;
+  color: #93a3b2;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 600;
+  border-left: 1px solid #dde5ec;
+}
+
 .workspace-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
@@ -1001,6 +1073,10 @@ onMounted(() => {
     grid-template-columns: 1fr;
   }
 
+  .module-nav__items {
+    justify-content: flex-start;
+  }
+
   .foundation-strip {
     grid-template-columns: 1fr;
   }
@@ -1048,6 +1124,14 @@ onMounted(() => {
     font-size: 10.5px;
     line-height: 1.7;
     border-radius: 15px;
+  }
+
+  .module-nav {
+    padding: 13px 15px;
+  }
+
+  .module-nav__items {
+    flex-basis: 100%;
   }
 
   .panel {

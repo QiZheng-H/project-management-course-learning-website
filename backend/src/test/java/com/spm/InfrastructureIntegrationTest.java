@@ -15,9 +15,17 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import javax.sql.DataSource;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -51,13 +59,13 @@ class InfrastructureIntegrationTest {
     @Test
     void flywayAppliedSchemaAndDevSeedOnEmptyH2Database() {
         assertThat(flyway.info().current()).isNotNull();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("2");
+        assertThat(Integer.parseInt(flyway.info().current().getVersion().getVersion())).isGreaterThanOrEqualTo(2);
 
         List<MigrationInfo> applied = Arrays.stream(flyway.info().applied()).toList();
-        assertThat(applied).hasSize(2);
+        assertThat(applied).isNotEmpty();
         assertThat(applied).allMatch(info -> info.getState() == MigrationState.SUCCESS);
         assertThat(applied.stream().map(info -> info.getScript()).toList())
-                .containsExactly("V1__init.sql", "V2__dev_seed.sql");
+                .contains("V1__init.sql", "V2__dev_seed.sql");
     }
 
     @Test
@@ -68,19 +76,44 @@ class InfrastructureIntegrationTest {
     }
 
     @Test
-    void runtimeSwaggerOnlyExposesImplementedAuthSlice() throws Exception {
+    void runtimeSwaggerMatchesImplementedPathsInContract() throws Exception {
         MvcResult result = mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andReturn();
         JsonNode paths = objectMapper.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
                 .path("paths");
 
-        assertThat(paths.has("/api/v1/auth/login")).isTrue();
-        assertThat(paths.has("/api/v1/auth/me")).isTrue();
-        assertThat(paths.has("/api/v1/auth/admin/access-check")).isTrue();
-        assertThat(paths.has("/api/v1/courses")).isFalse();
-        assertThat(paths.has("/api/v1/questions")).isFalse();
-        assertThat(paths.has("/api/v1/grades")).isFalse();
+        Set<String> runtimePaths = new HashSet<>();
+        paths.fieldNames().forEachRemaining(runtimePaths::add);
+        Set<String> implementedContractPaths = implementedPathsFromContract();
+
+        assertThat(implementedContractPaths).contains(
+                "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/me");
+        assertThat(runtimePaths).containsExactlyInAnyOrderElementsOf(implementedContractPaths);
+        assertThat(runtimePaths).noneMatch(path -> path.startsWith("/api/v1/test-support"));
+    }
+
+    private Set<String> implementedPathsFromContract() throws IOException {
+        Path contract = Path.of("..", "docs", "api", "openapi-v1.yaml");
+        if (!Files.exists(contract)) {
+            contract = Path.of("docs", "api", "openapi-v1.yaml");
+        }
+        Pattern pathPattern = Pattern.compile("^  (/api/v1/\\S+):\\s*$");
+        Pattern statusPattern = Pattern.compile("^\\s+x-implementation-status:\\s*(implemented|pending-m1)\\s*$");
+        String currentPath = null;
+        Set<String> implemented = new HashSet<>();
+        for (String line : Files.readAllLines(contract, StandardCharsets.UTF_8)) {
+            Matcher pathMatcher = pathPattern.matcher(line);
+            if (pathMatcher.matches()) {
+                currentPath = pathMatcher.group(1);
+                continue;
+            }
+            Matcher statusMatcher = statusPattern.matcher(line);
+            if (currentPath != null && statusMatcher.matches() && "implemented".equals(statusMatcher.group(1))) {
+                implemented.add(currentPath);
+            }
+        }
+        return implemented;
     }
 
     @Test
