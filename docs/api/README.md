@@ -1,6 +1,6 @@
 # API 契约（docs/api）
 
-> **状态：v1.1.0（2026-12-26 修订稿，待组会追认），Redocly 校验通过。** 以 [openapi-v1.yaml](openapi-v1.yaml) 为唯一事实来源。当前契约共 **31 个操作**：**4 个已实现**（D3 的登录/当前用户/权限探针 + 2026-12-26 新增的公开学员自助注册），**27 个 M1 待实现**（均带 `x-implementation-status: pending-m1`，所属标签含“M1 待实现”）。变更记录见 [CHANGELOG.md](CHANGELOG.md)。
+> **状态：v1.1.0（2026-12-26 修订稿，待组会追认），Redocly 校验通过。** 以 [openapi-v1.yaml](openapi-v1.yaml) 为唯一事实来源。当前契约共 **31 个操作**：**21 个已实现**（认证与账户 4 个 + 1.3.3 在线测验与成绩模块 17 个），**10 个 M1 待实现**（课程与选课 4 个、教师课程内容 6 个，均带 `x-implementation-status: pending-m1`，所属标签含“M1 待实现”）。变更记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 文件
 
@@ -8,7 +8,7 @@
 |:---|:---|
 | `openapi-v1.yaml` | OpenAPI 3.0.3 契约：路径、方法、`operationId`、请求/响应 schema、必填/可空、示例、错误响应、鉴权、`x-implementation-status`、`x-required-roles` |
 | `README.md` | 本说明：实现矩阵、约定、错误码、校验方式与边界 |
-| `CHANGELOG.md` | 契约版本变更记录；D3 初始 v1.0.0，2026-12-26 v1.1.0 修订稿 |
+| `CHANGELOG.md` | 契约版本变更记录；D3 初始 v1.0.0，2026-12-26 v1.1.0 修订稿与 1.3.3 实现状态同步 |
 
 ## 实现状态矩阵
 
@@ -20,8 +20,25 @@
 | `POST` | `/api/v1/auth/login` | 公开 | 用户名/密码登录，返回 JWT 与含角色的用户信息 |
 | `GET` | `/api/v1/auth/me` | 任意已登录角色 | 必需 `Authorization: Bearer <token>`；返回当前真实用户及角色 |
 | `GET` | `/api/v1/auth/admin/access-check` | `ADMIN` | D3 方法级权限探针；学员/教师返回 403，管理员返回真实身份；不是 M1 业务接口 |
+| `GET` | `/api/v1/questions` | `TEACHER` / `ADMIN` | 题库分页查询；按教学团队课程范围过滤，支持题型与题干关键字 |
+| `POST` | `/api/v1/questions` | `TEACHER` / `ADMIN` | 新增选择题或简答题，校验选项、正确答案与默认分值 |
+| `PUT` | `/api/v1/questions/{questionId}` | `TEACHER` / `ADMIN` | 全量编辑题目；已固化试卷保留快照，进行中答卷引用时限制改题型/选项 |
+| `DELETE` | `/api/v1/questions/{questionId}` | `TEACHER` / `ADMIN` | 软归档题目为 `ARCHIVED`，重复归档幂等 |
+| `POST` | `/api/v1/questions/import` | `TEACHER` / `ADMIN` | 上传 `.xlsx` 批量导入题库，逐行校验并返回成功/失败明细 |
+| `POST` | `/api/v1/papers/assemble` | `TEACHER` / `ADMIN` | 按题量、目标总分与 `QUESTION_COUNT` / `SCORE` 比例组卷并固化快照 |
+| `GET` | `/api/v1/papers/{paperId}` | `TEACHER` / `ADMIN` | 查看固化试卷、参考答案与比例复算结果 |
+| `GET` | `/api/v1/exams` | 任意已登录角色 | 测验分页；学员只看已选且已发布课程的 `ACTIVE` 测验，教师只看所属教学团队课程，管理员看全部 |
+| `POST` | `/api/v1/exams` | `TEACHER` / `ADMIN` | 引用同课程已固化试卷创建 `DRAFT` 测验 |
+| `PATCH` | `/api/v1/exams/{examId}/status` | `TEACHER` / `ADMIN` | 发布或关闭测验，仅允许 `DRAFT → ACTIVE → CLOSED` |
+| `GET` | `/api/v1/exams/{examId}/attempts` | `TEACHER` / `ADMIN` | 分页查看已提交答卷与成绩状态，可按待批改/待发布/已发布筛选 |
+| `POST` | `/api/v1/exams/{examId}/attempts` | `STUDENT` | 学员开始或继续答题；仅本课程有效选课学员且测验在作答窗口内 |
+| `POST` | `/api/v1/attempts/{attemptId}/submit` | `STUDENT` | 本人交卷；选择题服务端自动评分，简答题进入 `PENDING_REVIEW`，重复提交幂等 |
+| `GET` | `/api/v1/attempts/{attemptId}/review` | `TEACHER` / `ADMIN` | 查看答卷快照、学员答案、逐题评分与成绩汇总 |
+| `PUT` | `/api/v1/attempts/{attemptId}/answers/{answerId}/grade` | `TEACHER` / `ADMIN` | 简答题评分或发布前改分，写入 `grading_audit_log` |
+| `POST` | `/api/v1/exams/{examId}/grades/publish` | `TEACHER` / `ADMIN` | 教师确认发布成绩，可全部或按 `attemptIds` 发布并留痕 |
+| `GET` | `/api/v1/grades/me` | `STUDENT` | 仅查询本人已发布的在线小测验成绩；未发布记录不在列表、计数或字段中泄露 |
 
-此外，`GET /actuator/health` 已由 Actuator 实现并可公开访问（返回 `{"status":"UP"}`），它不在 `/api/v1` 下、不套用业务统一响应体，因此不列入本 OpenAPI 的 `paths`。运行时 SpringDoc 扫描应用控制器（含认证与用户模块），只展示上表四个已实现的认证接口，不展示 Actuator、测试控制器或待实现接口。
+此外，`GET /actuator/health` 已由 Actuator 实现并可公开访问（返回 `{"status":"UP"}`），它不在 `/api/v1` 下、不套用业务统一响应体，因此不列入本 OpenAPI 的 `paths`。运行时 SpringDoc 扫描应用控制器（认证与用户模块 + 本次 1.3.3 测验、答卷、批改与成绩模块），展示上表 21 个已注册业务接口，不展示 Actuator、测试控制器或尚未实现的课程接口。
 
 ### M1 待实现（仅契约，本轮未编码、不可调用）
 
@@ -29,18 +46,14 @@
 |:---|---:|:---|
 | 课程与选课（M1 待实现） | 4 | 分页浏览课程、查看课程详情、学员选课、查询我的选课 |
 | 教师课程内容（M1 待实现） | 6 | 创建/编辑课程、章节增改删、更新教学团队 |
-| 题库与组卷（M1 待实现） | 7 | 题库分页/新增/编辑/归档、按模板批量导入与逐行错误、按比例组卷、查看固化试卷与比例复算 |
-| 在线测验与答卷（M1 待实现） | 5 | 测验分页/创建/状态迁移、学员开始或继续答题、学员交卷（仅选择题自动评分） |
-| 教师批改与成绩发布（M1 待实现） | 4 | 查看已提交答卷列表、答卷批改详情、简答题评分/改分并留痕、教师确认发布成绩 |
-| 学员成绩查询（M1 待实现） | 1 | 仅查询本人已发布的小测验成绩分页列表 |
 
-> 合计 27 个待实现操作。分类详情以契约中的 `tags`、`operationId` 与 `x-implementation-status` 为准。**不得把契约存在误报为接口已上线，也不能用假成功响应占位。**
+> 合计 10 个待实现操作。分类详情以契约中的 `tags`、`operationId` 与 `x-implementation-status` 为准。**不得把契约存在误报为接口已上线，也不能用假成功响应占位。**
 
 ## 统一约定
 
 - **前缀与格式**：`/api/v1`，REST 风格 + JSON（UTF-8）。本地 `servers` 使用相对 URL `/`，浏览器经 Vite 开发代理访问 `http://localhost:8080`；生产经 Nginx 同源反向代理。
 - **统一响应**：`{"code": 0, "message": "success", "data": {...}}`；业务失败使用非零 `code` 且 HTTP 状态码一致，`data` 为 `null`。响应体不返回堆栈、SQL、表名或内部异常消息。响应头 `X-Request-Id` 用于服务端日志关联。
-- **鉴权**：全局 `bearerAuth`（HTTP Bearer/JWT）；仅注册、登录与健康检查公开。未登录/无效令牌 401；已登录但角色入口不符，或在可见资源上细粒度权限不足返回 403；资源不存在或按数据范围不可见返回 404（B-05 提案口径，待课程/测试模块评审）。各操作 `x-required-roles` 给出角色约束，数据级范围在描述中说明。
+- **鉴权**：全局 `bearerAuth`（HTTP Bearer/JWT）；仅注册、登录与健康检查公开。未登录/无效令牌 401；已登录但角色入口不符，或在可见资源上细粒度权限不足返回 403；资源不存在或按数据范围不可见返回 404（B-05 提案口径，已由 1.3.3 的 `CourseAccessService` 做初始实现，待课程模块负责人评审）。各操作 `x-required-roles` 给出角色约束，数据级范围在描述中说明。
 - **分页**：统一 `data = {records, total, page, size}`；`page` 从 1、`size` 默认 10、最大 100；`total` 为满足条件的总记录数。
 - **时间**：东八区 `Asia/Shanghai`，ISO 8601 带偏移，例如 `2026-12-17T15:30:00+08:00`；不返回无时区歧义的本地字符串。
 - **分数**：十进制 `DECIMAL(8,2)`，最多两位小数，OpenAPI `number/double`。只涉及在线小测验的客观分、主观分、总分与试卷满分。
@@ -58,12 +71,12 @@
 | 40301 | 403 | 已登录但角色/数据范围不允许 | 是 |
 | 40401 | 404 | 资源不存在或按数据范围不可见 | 是 |
 | 40501 | 405 | HTTP 方法不支持 | 是 |
-| 40901 | 409 | 资源状态或唯一性冲突 | 是（注册用户名重复 409 / 40901；其余 M1 冲突场景待实现） |
+| 40901 | 409 | 资源状态或唯一性冲突 | 是（注册用户名重复、非法测验状态迁移、重复答卷唯一性、已发布后改分等） |
 | 41501 | 415 | Content-Type 不支持 | 是 |
-| 42201 | 422 | 业务规则校验失败（如比例无解、超出题目满分、对选择题人工给分） | 枚举已备，M1 使用 |
+| 42201 | 422 | 业务规则校验失败（如比例无解、超出题目满分、对选择题人工给分） | 是 |
 | 50001 | 500 | 系统异常（仅通用提示） | 是 |
 
-## 关键业务规则（M1 契约，非本轮已实现功能）
+## 关键业务规则（1.3.3 已按契约实现）
 
 1. **题型与自动评分**：在线小测验只有 `CHOICE`、`SHORT_ANSWER`。`CHOICE` 交卷由服务端自动评分；当前契约按选项集合完全一致整题得满分，否则 0 分，不设部分分（Q-02 后续若确认部分分，须升版契约）。`SHORT_ANSWER` 只能 `PENDING_REVIEW` 或 `MANUALLY_GRADED`，不得自动给分、不得计入可发布总分直到全部批改。
 2. **成绩三态与发布**：`PENDING_REVIEW`（待批改）→ `PENDING_PUBLISH`（待教师确认发布）→ `PUBLISHED`（已发布）。无简答题的小测交卷后直接进入 `PENDING_PUBLISH`，仍不向学员返回成绩。只有教师确认发布（`POST /exams/{examId}/grades/publish`）后，`GET /grades/me` 才返回本人 `PUBLISHED` 记录；未发布记录在列表、计数和字段中均不泄露。发布前改分写审计日志，已发布后禁止直接改分（409）。
@@ -88,6 +101,6 @@ npm exec --yes --package=@redocly/cli@2.94.0 -- redocly lint docs/api/openapi-v1
 - OpenAPI JSON：`http://localhost:8080/v3/api-docs`
 - 健康检查：`http://localhost:8080/actuator/health`
 
-运行时 SpringDoc 只包含已实现并注册的四个认证接口；`openapi-v1.yaml` 是设计/评审契约，涵盖 M1 待实现内容。修改契约须提前 1 天公告并同步前后端代码、测试、ER 与迁移；`V1` 冻结后不可直接手改。
+运行时 SpringDoc 包含已注册的 21 个业务接口（认证与账户 4 个 + 在线测验与成绩 17 个）；`openapi-v1.yaml` 同时保留 10 个待实现课程接口。修改契约须提前 1 天公告并同步前后端代码、测试、ER 与迁移；`V1` 冻结后不可直接手改。
 
 详细技术依据见[项目启动会纪要暨技术路线决议 v1.3 修订稿](../../deliverables/SPM-8/kickoff/SPM-8%20项目启动会纪要暨技术路线决议.md) 4.4 节与[需求确认记录 v1.1 修订稿](../../deliverables/SPM-8/requirements/SPM-8%20需求确认记录.md)；两修订稿待组会追认，已发布基线为 v1.2 / v1.0。

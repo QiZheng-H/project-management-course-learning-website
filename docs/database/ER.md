@@ -274,7 +274,7 @@ erDiagram
 | 18 | `grade` | 成绩 | 每份答卷一份成绩汇总与发布状态 | UK `attempt_id`；FKs `attempt_id`、`published_by`；CHECK 状态、分数守恒与发布字段一致性；索引 `status`、`published_by` |
 | 19 | `grading_audit_log` | 成绩 | 简答题给分/改分与成绩发布的不可变留痕 | FKs `attempt_id`、`attempt_answer_id`、`created_by`；CHECK 动作类型与非负分数；索引 `(attempt_id, created_at)`、`attempt_answer_id`、`(created_by, created_at)` |
 
-> `flyway_schema_history` 是 Flyway 自动维护的迁移元数据表，不计入 19 张业务表。测试断言数据库最终到版本 `2` 且两张迁移均成功。
+> `flyway_schema_history` 是 Flyway 自动维护的迁移元数据表，不计入 19 张业务表。当前测试 profile 最终到版本 `3` 且 V1、V2、V3 三份迁移均成功；`ProductionMigrationIsolationTest` 断言生产位置只执行共享的 V1。
 
 ## 5. 迁移与本地种子数据
 
@@ -282,11 +282,12 @@ erDiagram
 |:---|:---|:---|:---|
 | `V1__init.sql` | `classpath:db/migration` | dev、test、prod 均加载 | 19 张核心表、主外键、唯一/检查约束、索引；仅写入三条角色字典，不写演示账号或密钥 |
 | `V2__dev_seed.sql` | `classpath:db/dev` | **仅 dev、test** | 仅本地开发/演示账号 `student01`、`teacher01`、`admin01` 及角色关联，只存 BCrypt 哈希 |
+| `V3__exam_demo_seed.sql` | `classpath:db/dev` | **仅 dev、test** | 1.3.3 演示数据：课程 `SPM-DEMO`、`teacher01` 教学团队、`student01` 选课、3 道题（单选/多选/简答）、30 分固化试卷与 1 个 `ACTIVE` 在线测验 |
 
-- **dev**：`application-dev.yml` 加载 `db/migration` 与 `db/dev`，空文件库首次启动自动到版本 `2`。H2 URL 由 `DatabaseConfig` 依据工作目录和 `SPM_DB_PATH` 生成，默认落点始终是仓库根目录 `data/spm.mv.db`；`data/` 已被 `.gitignore` 忽略。
-- **test**：`application-test.yml` 使用独立内存 H2（`jdbc:h2:mem:spm_test`，非 MySQL 兼容模式），Flyway 同样执行两份迁移；不读取或写入 `data/`。
-- **prod**：`application-prod.yml` 只加载 `db/migration`，不会写入演示账号；JWT、H2 路径/账号/密码由部署环境注入。D3 不提供生产初始化账号。V1 的结构表名/字段名已冻结；种子行变化只能新增迁移，不能改写已执行脚本。
-- **后续版本**：`V2` 已被 dev 专用种子占用；后续共享结构变更从 `V3` 起编号。R04 的资源/预览表须在需求细化与 M2 设计评审后新增迁移，不回填进 `V1`。
+- **dev**：`application-dev.yml` 加载 `db/migration` 与 `db/dev`，空文件库首次启动自动到版本 `3`。H2 URL 由 `DatabaseConfig` 依据工作目录和 `SPM_DB_PATH` 生成，默认落点始终是仓库根目录 `data/spm.mv.db`；`data/` 已被 `.gitignore` 忽略。
+- **test**：`application-test.yml` 使用独立内存 H2（`jdbc:h2:mem:spm_test`，非 MySQL 兼容模式），Flyway 同样执行 V1/V2/V3 三份迁移；不读取或写入 `data/`。
+- **prod**：`application-prod.yml` 只加载 `db/migration`，不会写入演示账号、演示课程或演示测验；JWT、H2 路径/账号/密码由部署环境注入。生产不提供初始化账号，需运维流程或后续迁移补充。V1 的结构表名/字段名已冻结；种子行变化只能新增迁移，不能改写已执行脚本。
+- **后续版本**：`V2`、`V3` 已被 dev/test 专用种子占用；后续共享结构变更从 `V4` 起编号。R04 的资源/预览表须在需求细化与 M2 设计评审后新增迁移，不回填进 `V1`。
 
 ## 6. 明确不进入本模型的内容
 
