@@ -38,6 +38,8 @@ hs_err_pid*
 /data/
 /uploads/
 /preview-cache/
+deploy/backups/
+deploy/certs/
 # H2 2.x 文件数据库及其追踪/锁文件（即使被显式配置到其他目录也不入库）
 *.mv.db
 *.trace.db
