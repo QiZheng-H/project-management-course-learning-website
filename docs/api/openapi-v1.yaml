@@ -1,18 +1,24 @@
 openapi: 3.0.3
 info:
   title: SPM 在线学习平台 API
-  version: 1.0.0
+  version: 1.1.0
   description: |
-    SPM-8 项目 M1 P0 接口契约 v1，依据《SPM-8 需求确认记录 v1.0》与技术路线决议 v1.2 编制。
+    SPM-8 项目 M1 P0 接口契约 v1，依据《SPM-8 需求确认记录》v1.1 修订稿与《SPM-8 项目启动会纪要暨技术路线决议》v1.3 修订稿编制（两文档均待组会追认；已发布基线为需求确认记录 v1.0、启动会决议 v1.2）。
 
     ## 实现状态（必须与代码一致）
-    - **D3 已实现**：`POST /api/v1/auth/login`、`GET /api/v1/auth/me` 与管理员方法级权限探针 `GET /api/v1/auth/admin/access-check`。
-      当前运行中的 Swagger 只展示这三个已注册接口；Actuator 健康检查 `GET /actuator/health` 已实现但不属于 `/api/v1` 业务契约层，返回 `{"status":"UP"}`，不套用业务统一响应体。
-    - **M1 待实现**：其余路径均带 `x-implementation-status: pending-m1`，所属标签含“M1 待实现”。它们只是 D3 冻结的接口契约，**当前不可调用，不应被前端当作已上线接口**。
+    - **已实现**：`POST /api/v1/auth/register`（公开的学员自助注册）、`POST /api/v1/auth/login`、`GET /api/v1/auth/me` 与管理员方法级权限探针 `GET /api/v1/auth/admin/access-check`。
+      当前运行中的 Swagger 只展示这四个已注册接口；Actuator 健康检查 `GET /actuator/health` 已实现但不属于 `/api/v1` 业务契约层，返回 `{"status":"UP"}`，不套用业务统一响应体。
+    - **M1 待实现**：其余路径均带 `x-implementation-status: pending-m1`，所属标签含“M1 待实现”。它们只是冻结的接口契约，**当前不可调用，不应被前端当作已上线接口**。
     - 本契约不包含期末成绩、加权总评、预警、资源上传、文件转换或在线预览接口；R04 与 M2 能力另行补充版本。
 
+    ## 角色与数据范围（M1 执行口径，待课程方最终确认）
+    - `ADMIN` 为平台管理员，可管理全部课程及其题库、试卷、测验与成绩，不另设“课程授权给管理员”的配置。
+    - `TEACHER` 仅可管理自己所属教学团队课程下的内容、试卷、测验与成绩；非本课程教师访问本团队不可见资源按 404 处理，不泄露课程内部数据；可见资源上的负责人级操作权限不足按 403（B-05 提案口径，待课程/测试模块评审）。
+    - `STUDENT` 仅可浏览可见课程、选课、作答本人答卷与查询本人已发布的在线小测验成绩。
+    - 学员账号由公开注册接口创建且只能获得 `STUDENT` 角色；教师与管理员账号由初始化数据或管理员运维流程创建，不提供公开自助注册。
+
     ## 统一约定
-    - 除登录与健康检查外，所有接口都要求 `Authorization: Bearer <JWT>`。未登录、过期或无效令牌返回 HTTP 401；已登录但角色或数据范围不允许返回 HTTP 403（详见各操作 `x-required-roles` 与说明）。
+    - 除注册、登录与健康检查外，所有接口都要求 `Authorization: Bearer <JWT>`。未登录、过期或无效令牌返回 HTTP 401；已登录但角色入口不符，或在可见资源上权限不足返回 HTTP 403；资源不存在或按数据范围不可见返回 HTTP 404（详见各操作 `x-required-roles` 与说明；B-05 统一口径提案待评审）。
     - HTTP 状态码表达错误类别，同时响应体仍为统一结构：`{"code": 0, "message": "success", "data": {...}}`。失败时 `data` 为 `null`、`code` 为非零业务码、`message` 为安全的用户提示，绝不返回堆栈、SQL 或内部异常文本。
     - 列表统一分页：`data = {records, total, page, size}`；`page` 从 1 开始，`size` 默认 10、最大 100。`total` 为满足条件的总记录数。
     - 时间使用 `Asia/Shanghai`（UTC+8）的 ISO 8601 日期时间字符串，例如 `2026-12-17T15:30:00+08:00`。数据库时间列为 `TIMESTAMP`，接口不得传本地时区不清楚的无偏移字符串。
@@ -27,7 +33,7 @@ info:
     | 40002 | 400 | 请求体缺失、JSON 格式错误或参数类型错误 |
     | 40101 | 401 | 未登录、令牌缺失、过期、签名无效或账号不可用 |
     | 40102 | 401 | 登录失败：用户名或密码错误（不区分账号是否存在） |
-    | 40301 | 403 | 已登录但角色、课程归属或数据归属不允许 |
+    | 40301 | 403 | 已登录但角色或数据范围不允许 |
     | 40401 | 404 | 资源不存在，或按数据范围不可见（不泄露资源是否存在） |
     | 40501 | 405 | HTTP 方法不支持 |
     | 40901 | 409 | 资源状态冲突（重复选课、状态机不允许、重复提交后的冲突等） |
@@ -43,8 +49,8 @@ servers:
 security:
   - bearerAuth: []
 tags:
-  - name: 认证与账户（D3 已实现）
-    description: D3 已实现并注册的登录、当前用户与管理员方法级权限探针。
+  - name: 认证与账户（已实现）
+    description: 已实现并注册的学员自助注册、登录、当前用户与管理员方法级权限探针。
   - name: 课程与选课（M1 待实现）
     description: M1 待实现：课程浏览、选课与我的选课。当前代码未注册这些路径。
   - name: 教师课程内容（M1 待实现）
@@ -58,11 +64,54 @@ tags:
   - name: 学员成绩查询（M1 待实现）
     description: M1 待实现：学员只查询本人且已由教师确认发布的小测验成绩；未发布成绩后端不返回。当前代码未注册这些路径。
 paths:
+  /api/v1/auth/register:
+    post:
+      operationId: register
+      tags:
+        - 认证与账户（已实现）
+      x-implementation-status: implemented
+      summary: 学员自助注册
+      description: '公开接口。仅创建固定角色 STUDENT 的启用账号；请求中的 role、roles、enabled、id 等未声明字段一律忽略，不能借注册提权。用户名须先通过格式校验（不允许空白），保存时统一转小写；密码以 BCrypt 哈希保存；成功返回 201 与用户信息，不自动登录、不返回令牌或密码哈希。用户名已存在（忽略大小写）返回 409 / 40901。'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            example:
+              username: student02
+              password: Student@456
+              displayName: 新同学
+      responses:
+        '201':
+          description: '注册成功；data 为不含敏感字段的用户信息（角色固定为 STUDENT）'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserInfoApiResponse'
+              example:
+                code: 0
+                message: success
+                data:
+                  id: 4
+                  username: student02
+                  displayName: 新同学
+                  roles:
+                    - STUDENT
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/auth/login:
     post:
       operationId: login
       tags:
-        - 认证与账户（D3 已实现）
+        - 认证与账户（已实现）
       x-implementation-status: implemented
       summary: 用户名密码登录
       description: 校验用户名与 BCrypt 密码哈希；成功返回 JWT 与包含角色的当前用户信息。用户名不存在或密码错误统一返回 401 / 40102，避免账号枚举。
@@ -108,7 +157,7 @@ paths:
     get:
       operationId: getCurrentUser
       tags:
-        - 认证与账户（D3 已实现）
+        - 认证与账户（已实现）
       x-implementation-status: implemented
       summary: 获取当前登录用户
       description: '必须携带有效 `Authorization: Bearer <token>`；后端回查数据库并返回当前用户名、展示名与角色。未携带令牌、签名错误、已过期、账号禁用均返回 401 / 40101。'
@@ -140,7 +189,7 @@ paths:
     get:
       operationId: checkAdminAccess
       tags:
-        - 认证与账户（D3 已实现）
+        - 认证与账户（已实现）
       x-implementation-status: implemented
       summary: 管理员方法级权限探针（D3）
       description: D3 用于验证 `@PreAuthorize("hasRole('ADMIN')")` 的已实现探针，不是 M1 业务接口。STUDENT、TEACHER 调用返回 403 / 40301；ADMIN 返回其真实身份。
@@ -261,7 +310,7 @@ paths:
         - 教师课程内容（M1 待实现）
       x-implementation-status: pending-m1
       summary: 编辑课程基本信息与发布状态
-      description: M1 待实现。仅课程负责人（LEAD_TEACHER）或被授权管理员可操作；教师不得越权编辑其他教师课程。
+      description: M1 待实现。仅课程负责人（LEAD_TEACHER）或 ADMIN 可操作；教师不得越权编辑其他教师课程，ADMIN 可管理全部课程。
       x-required-roles: [TEACHER, ADMIN]
       requestBody:
         required: true
@@ -401,7 +450,7 @@ paths:
         - 教师课程内容（M1 待实现）
       x-implementation-status: pending-m1
       summary: 更新课程教学团队
-      description: M1 待实现。按传入成员列表全量替换教学团队；成员必须是启用的 TEACHER 账号，且至少包含一名 `LEAD_TEACHER`。仅现负责人或管理员可操作。
+      description: M1 待实现。按传入成员列表全量替换教学团队；成员必须是启用的 TEACHER 账号，且至少包含一名 `LEAD_TEACHER`。仅现负责人或 ADMIN 可操作；ADMIN 可管理全部课程。
       x-required-roles: [TEACHER, ADMIN]
       requestBody:
         required: true
@@ -792,7 +841,7 @@ paths:
         - 题库与组卷（M1 待实现）
       x-implementation-status: pending-m1
       summary: 查看试卷与组卷比例校验
-      description: M1 待实现。仅课程负责人或被授权管理员可查看；返回固化快照、参考答案与 `ratioRules` 的实际比例复算结果。
+      description: M1 待实现。仅课程负责人或 ADMIN 可查看；返回固化快照、参考答案与 `ratioRules` 的实际比例复算结果。
       x-required-roles: [TEACHER, ADMIN]
       responses:
         '200':
@@ -1129,7 +1178,7 @@ paths:
       x-implementation-status: pending-m1
       summary: 教师确认发布小测验成绩
       description: |
-        M1 待实现。仅教师对本课程测验或被授权管理员可确认发布。请求省略 `attemptIds` 时，发布该测验下全部 `PENDING_PUBLISH` 成绩；传入 `attemptIds` 时只发布指定答卷，且这些成绩必须全部为 `PENDING_PUBLISH`。
+        M1 待实现。仅本课程教师或 ADMIN 可确认发布；教师不得发布非自己教学团队课程的测验，ADMIN 可发布全部课程测验。请求省略 `attemptIds` 时，发布该测验下全部 `PENDING_PUBLISH` 成绩；传入 `attemptIds` 时只发布指定答卷，且这些成绩必须全部为 `PENDING_PUBLISH`。
         任意待批改（`PENDING_REVIEW`）或已发布（`PUBLISHED`）或不属于该测验的答卷被显式指定时，整批拒绝返回 409 / 40901，不做部分发布。同一事务写入 `published_by`、`published_at` 并为每条成绩追加 `GRADE_PUBLISHED` 审计日志。已发布立即对对应学员开放查询。
       x-required-roles: [TEACHER, ADMIN]
       requestBody:
@@ -1328,7 +1377,7 @@ components:
             message: 未登录、登录已过期或令牌无效
             data: null
     Forbidden:
-      description: 已登录但角色、课程归属或数据归属不允许（40301）
+      description: 已登录但角色或数据范围不允许（40301）
       content:
         application/json:
           schema:
@@ -1461,6 +1510,33 @@ components:
           items:
             $ref: '#/components/schemas/RoleCode'
           example: [STUDENT]
+    RegisterRequest:
+      type: object
+      description: 学员自助注册请求；只接受以下三个字段，其他字段（包括 role、roles、enabled、id）一律忽略。
+      required: [username, password, displayName]
+      properties:
+        username:
+          type: string
+          minLength: 4
+          maxLength: 32
+          pattern: '^[A-Za-z][A-Za-z0-9_]{3,31}$'
+          description: 登录用户名；4-32 位，以字母开头，仅字母、数字、下划线（不允许空白）；服务端保存时统一转小写
+          example: student02
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 8
+          maxLength: 64
+          pattern: '^(?=.*[A-Za-z])(?=.*\d)[\x21-\x7E]{8,64}$'
+          description: 8-64 位可见 ASCII 字符（不含空白），至少包含一个字母和一个数字；仅用于创建 BCrypt 哈希，不落明文、不入日志、不回显
+          example: Student@456
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 展示名称；去首尾空白后 1-100 个字符
+          example: 新同学
     LoginRequest:
       type: object
       required: [username, password]
@@ -1557,6 +1633,14 @@ components:
           properties:
             data:
               $ref: '#/components/schemas/LoginData'
+    UserInfoApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/UserInfo'
     CurrentUserApiResponse:
       allOf:
         - $ref: '#/components/schemas/ApiResponse'

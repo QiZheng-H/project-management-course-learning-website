@@ -3,6 +3,7 @@ package com.spm.support;
 import com.spm.common.api.ApiResponse;
 import com.spm.common.exception.BusinessException;
 import com.spm.common.exception.ErrorCode;
+import io.swagger.v3.oas.annotations.Hidden;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/api/v1/test-support")
+@Hidden
 public class TestExceptionController {
 
     @GetMapping("/not-found")

@@ -29,7 +29,7 @@ class DatabaseConstraintIntegrationTest {
     private JdbcTemplate jdbcTemplate;
 
     @Test
-    void migrationCreatesExactlyTheNineteenBusinessTablesAndFlywayHistory() {
+    void migrationCreatesTheBaselineBusinessTablesWithoutOutOfScopeGradeTables() {
         List<String> tables = jdbcTemplate.queryForList(
                 """
                 SELECT LOWER(TABLE_NAME)
@@ -38,15 +38,16 @@ class DatabaseConstraintIntegrationTest {
                 """,
                 String.class);
 
-        assertThat(tables).containsExactlyInAnyOrder(
+        assertThat(tables).contains(
                 "sys_user", "sys_role", "sys_user_role",
                 "course", "course_chapter", "course_teaching_team", "course_enrollment",
                 "question_import_batch", "question_import_error", "question", "question_option",
                 "paper", "paper_ratio_rule", "paper_question",
                 "exam", "exam_attempt", "attempt_answer", "grade", "grading_audit_log",
                 "flyway_schema_history");
-        assertThat(tables).noneMatch(table -> table.contains("resource") || table.contains("preview")
-                || table.contains("final") || table.contains("warning") || table.contains("weighted"));
+        // M2 可以新增资源区、预览等表；R11 明确排除的期末、预警、加权总评仍不得出现。
+        assertThat(tables).noneMatch(table -> table.contains("final") || table.contains("warning")
+                || table.contains("weighted"));
     }
 
     @Test

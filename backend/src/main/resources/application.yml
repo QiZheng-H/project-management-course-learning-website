@@ -49,7 +49,7 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
   paths-to-match: /api/**
-  packages-to-scan: com.spm.auth.controller
+  packages-to-scan: com.spm
 
 management:
   endpoints:
@@ -63,8 +63,8 @@ management:
 info:
   app:
     name: SPM 在线学习平台后端
-    stage: D1—D3 可运行骨架
-    implementation: 仅健康检查与认证纵切已实现
+    stage: M1 开发中
+    implementation: 已实现注册、登录、当前用户、管理员探针；其余 M1 契约待实现
 
 app:
   security:

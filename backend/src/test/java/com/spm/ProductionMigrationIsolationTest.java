@@ -8,6 +8,8 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -26,16 +28,23 @@ class ProductionMigrationIsolationTest {
 
         MigrateResult result = flyway.migrate();
 
-        assertThat(result.migrationsExecuted).isEqualTo(1);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("1");
+        assertThat(result.migrationsExecuted).isGreaterThanOrEqualTo(1);
+        assertThat(flyway.info().current()).isNotNull();
+        assertThat(Integer.parseInt(flyway.info().current().getVersion().getVersion())).isGreaterThanOrEqualTo(1);
         try (Connection connection = DriverManager.getConnection(url, "sa", "");
              Statement statement = connection.createStatement()) {
             assertThat(queryInt(statement, "SELECT COUNT(*) FROM sys_user")).isZero();
             assertThat(queryInt(statement, "SELECT COUNT(*) FROM sys_role")).isEqualTo(3);
-            assertThat(queryInt(statement, """
-                    SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES
-                    WHERE TABLE_SCHEMA = 'PUBLIC' AND TABLE_TYPE = 'BASE TABLE' AND LOWER(TABLE_NAME) <> 'flyway_schema_history'
-                    """)).isEqualTo(19);
+            List<String> tables = queryStrings(statement, """
+                    SELECT LOWER(TABLE_NAME) FROM INFORMATION_SCHEMA.TABLES
+                    WHERE TABLE_SCHEMA = 'PUBLIC' AND TABLE_TYPE = 'BASE TABLE'
+                    """);
+            assertThat(tables).contains(
+                    "sys_user", "sys_role", "sys_user_role",
+                    "course", "course_chapter", "course_teaching_team", "course_enrollment",
+                    "question_import_batch", "question_import_error", "question", "question_option",
+                    "paper", "paper_ratio_rule", "paper_question",
+                    "exam", "exam_attempt", "attempt_answer", "grade", "grading_audit_log");
         }
     }
 
@@ -44,5 +53,15 @@ class ProductionMigrationIsolationTest {
             resultSet.next();
             return resultSet.getInt(1);
         }
+    }
+
+    private List<String> queryStrings(Statement statement, String sql) throws Exception {
+        List<String> values = new ArrayList<>();
+        try (ResultSet resultSet = statement.executeQuery(sql)) {
+            while (resultSet.next()) {
+                values.add(resultSet.getString(1));
+            }
+        }
+        return values;
     }
 }

@@ -1,55 +1,11 @@
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { createRouter, createWebHistory } from 'vue-router'
 import { pinia } from '@/stores'
 import { useAuthStore } from '@/stores/auth'
-
-const routes: RouteRecordRaw[] = [
-  {
-    path: '/',
-    name: 'root',
-    component: () => import('@/views/RootRedirectView.vue'),
-    meta: { title: '正在进入' },
-  },
-  {
-    path: '/login',
-    name: 'login',
-    component: () => import('@/views/auth/LoginView.vue'),
-    meta: { title: '登录' },
-  },
-  {
-    path: '/student',
-    name: 'student-workbench',
-    component: () => import('@/views/student/StudentWorkbenchView.vue'),
-    meta: { requiresAuth: true, roles: ['STUDENT'], title: '学员工作台' },
-  },
-  {
-    path: '/teacher',
-    name: 'teacher-workbench',
-    component: () => import('@/views/teacher/TeacherWorkbenchView.vue'),
-    meta: { requiresAuth: true, roles: ['TEACHER'], title: '教师工作台' },
-  },
-  {
-    path: '/admin',
-    name: 'admin-workbench',
-    component: () => import('@/views/admin/AdminWorkbenchView.vue'),
-    meta: { requiresAuth: true, roles: ['ADMIN'], title: '管理员工作台' },
-  },
-  {
-    path: '/403',
-    name: 'forbidden',
-    component: () => import('@/views/error/ForbiddenView.vue'),
-    meta: { title: '无权访问' },
-  },
-  {
-    path: '/:pathMatch(.*)*',
-    name: 'not-found',
-    component: () => import('@/views/error/NotFoundView.vue'),
-    meta: { title: '页面不存在' },
-  },
-]
+import { allAppRoutes } from './modules'
 
 const router = createRouter({
   history: createWebHistory(),
-  routes,
+  routes: allAppRoutes,
   scrollBehavior: () => ({ top: 0 }),
 })
 
