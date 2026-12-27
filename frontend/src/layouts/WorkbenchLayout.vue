@@ -34,6 +34,12 @@ const profileError = ref('')
 
 const config = computed(() => roleConfigs[props.roleCode])
 const roleMenu = computed(() => getRoleMenu(props.roleCode))
+const availableCapabilityCount = computed(
+  () => config.value.nextSteps.filter((step) => step.status === 'available').length,
+)
+const pendingCapabilityCount = computed(
+  () => config.value.nextSteps.filter((step) => step.status === 'pending').length,
+)
 const toneClass = computed(() => `workbench--${props.roleCode.toLowerCase()}`)
 const roleDisplay = computed(() =>
   auth.roles.map((role) => `${roleLabels[role] ?? role} ${role}`).join('、'),
@@ -222,22 +228,29 @@ onMounted(() => {
         <article class="panel next-card">
           <header class="panel__header">
             <div>
-              <p class="panel__kicker">ROADMAP · NOT YET AVAILABLE</p>
-              <h2>后续业务能力</h2>
+              <p class="panel__kicker">CAPABILITY STATUS</p>
+              <h2>业务能力状态</h2>
             </div>
-            <span class="phase-tag">M1 待实现</span>
+            <span class="phase-tag">{{ availableCapabilityCount }} / {{ config.nextSteps.length }} 已开放</span>
           </header>
 
           <div class="pending-banner">
             <el-icon :size="18"><Clock /></el-icon>
-            <p>当前为 D1—D3 可运行骨架。以下能力尚未开放，本页不会展示模拟业务数据。</p>
+            <p v-if="pendingCapabilityCount === 0">
+              当前角色的 M1 业务入口已开放，请从上方菜单进入；本页不会展示模拟业务数据。
+            </p>
+            <p v-else>
+              当前已开放 {{ availableCapabilityCount }} 项，标记为“待实现”的能力尚未开放；本页不会展示模拟业务数据。
+            </p>
           </div>
 
           <ol class="next-steps">
-            <li v-for="(step, index) in config.nextSteps" :key="step">
+            <li v-for="(step, index) in config.nextSteps" :key="step.text">
               <span class="next-steps__index">{{ String(index + 1).padStart(2, '0') }}</span>
-              <span class="next-steps__text">{{ step }}</span>
-              <span class="next-steps__state">待实现</span>
+              <span class="next-steps__text">{{ step.text }}</span>
+              <span class="next-steps__state" :class="{ 'is-available': step.status === 'available' }">
+                {{ step.status === 'available' ? '已开放' : '待实现' }}
+              </span>
             </li>
           </ol>
         </article>
@@ -270,7 +283,7 @@ onMounted(() => {
 
     <footer class="workbench__footer">
       <span>SPM-8 · 软件项目管理在线学习平台</span>
-      <span>D1—D3 技术奠基 · 当前登录角色：{{ roleDisplay || config.roleLabel }}</span>
+      <span>SPM-8 · M1 功能迭代 · 当前登录角色：{{ roleDisplay || config.roleLabel }}</span>
     </footer>
   </div>
 </template>
@@ -972,6 +985,11 @@ onMounted(() => {
   font-size: 10px;
   background: #f6f8fa;
   border-radius: 6px;
+}
+
+.next-steps__state.is-available {
+  color: #0f766e;
+  background: #e7f8f5;
 }
 
 .foundation-strip {
