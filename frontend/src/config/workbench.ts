@@ -39,6 +39,8 @@ export const roleConfigs: Record<RoleCode, WorkbenchConfig> = {
       { text: '编辑所授课程介绍、章节内容与教学团队', status: 'available' },
       { text: '维护题库、按模板批量导入，并按比例约束组卷', status: 'available' },
       { text: '组织在线测验、批改简答题，确认发布并查询小测成绩', status: 'available' },
+      { text: '上传、发布并维护课程资源，支持分片与断点续传', status: 'available' },
+      { text: '发布、置顶、撤回并维护课程公告', status: 'available' },
     ],
   },
   ADMIN: {

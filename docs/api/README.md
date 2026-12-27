@@ -1,6 +1,6 @@
 # API 契约（docs/api）
 
-> **状态：v1.1.0（2026-12-27 实现状态同步；契约修订稿待组会追认），Redocly 校验通过。** 以 [openapi-v1.yaml](openapi-v1.yaml) 为唯一事实来源。当前契约共 **31 个操作**，**全部 31 个已实现**（认证与账户 4 个 + 1.3.2 课程与选课 4 个 + 教师课程内容 6 个 + 1.3.3 在线测验与成绩 17 个），无 `pending-m1` 操作。变更记录见 [CHANGELOG.md](CHANGELOG.md)。
+> **状态：v1.2.0（2026-12-27，黄琦铮 M2 / 1.3.2 资源与公告新增，Redocly 校验通过）。** 以 [openapi-v1.yaml](openapi-v1.yaml) 为唯一事实来源。当前契约共 **49 个操作**：M1 31 个保持 `implemented`（认证与账户 4 + 课程与选课 4 + 教师课程内容 6 + 1.3.3 在线测验与成绩 17），本次新增 M2 资源与公告 **18 个**（资源 12 + 公告 6），全部 `implemented`。变更记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 文件
 
@@ -8,7 +8,7 @@
 |:---|:---|
 | `openapi-v1.yaml` | OpenAPI 3.0.3 契约：路径、方法、`operationId`、请求/响应 schema、必填/可空、示例、错误响应、鉴权、`x-implementation-status`、`x-required-roles` |
 | `README.md` | 本说明：实现矩阵、约定、错误码、校验方式与边界 |
-| `CHANGELOG.md` | 契约版本变更记录；D3 初始 v1.0.0，2026-12-26 v1.1.0 修订稿与 1.3.3 实现状态同步，2026-12-27 1.3.2 实现状态同步 |
+| `CHANGELOG.md` | 契约版本变更记录；D3 v1.0.0 → 2026-12-26 v1.1.0（注册、1.3.3 实现同步）→ 2026-12-27 v1.2.0（M2 资源/公告 18 操作） |
 
 ## 实现状态矩阵
 
@@ -48,9 +48,32 @@
 | `POST` | `/api/v1/exams/{examId}/grades/publish` | `TEACHER` / `ADMIN` | 教师确认发布成绩，可全部或按 `attemptIds` 发布并留痕 |
 | `GET` | `/api/v1/grades/me` | `STUDENT` | 仅查询本人已发布的在线小测验成绩；未发布记录不在列表、计数或字段中泄露 |
 
-此外，`GET /actuator/health` 已由 Actuator 实现并可公开访问（返回 `{"status":"UP"}`），它不在 `/api/v1` 下、不套用业务统一响应体，因此不列入本 OpenAPI 的 `paths`。运行时 SpringDoc 扫描应用控制器（认证与用户、课程与选课、题库、测验、成绩），展示上表 31 个已注册业务接口，不展示 Actuator 与测试控制器。
+### M2 黄琦铮 1.3.2 新增（全部已实现）
 
-> **范围边界：** M1 的 31 个契约操作已全部实现。资源上传/公告/文件预览属于 R04/M2，尚未在本契约新增接口；`course` 与 `resource` 仍是同一 1.3.2 服务包下的后续范围，不能因课程 M1 接口已上线而宣称 M2 已完成。
+| 方法 | 路径 | 权限 | 说明 |
+|:---|:---|:---|:---|
+| `GET` | `/api/v1/resources/policy` | 任意已登录角色 | 上传策略：默认白名单 `.docx/.pptx/.md`、单文件 50 MiB、分片 5 MiB；均可通过环境变量配置，Q-01 未回填前为工程默认值 |
+| `GET` | `/api/v1/resources` | 任意已登录角色 | 指定 courseId 分页查询；教师/ADMIN 可用 keyword/status 过滤全部状态，学员只返回 PUBLISHED（不能借 status 看草稿/归档） |
+| `POST` | `/api/v1/resources` | `TEACHER` / `ADMIN` | multipart 直传（courseId/title/description/file），成功创建 DRAFT 资源；扩展名白名单、大小、OOXML 容器、UTF-8 Markdown 校验失败 422 |
+| `GET` | `/api/v1/resources/{resourceId}` | 任意已登录角色 | 资源详情；教师/ADMIN 全状态，学员仅已选且 PUBLISHED 课程的 PUBLISHED 资源 |
+| `PUT` | `/api/v1/resources/{resourceId}` | `TEACHER` / `ADMIN` | 全量编辑标题/描述/状态；仅本课程教学团队成员或 ADMIN；不改文件与哈希 |
+| `DELETE` | `/api/v1/resources/{resourceId}` | `TEACHER` / `ADMIN` | 删除元数据；无其它资源引用同一 SHA-256 blob 时清理物理文件，下载链接随即失效 |
+| `GET` | `/api/v1/resources/{resourceId}/download` | 任意已登录角色 | 受 JWT + 资源可见性保护的二进制附件流；Content-Disposition 使用清理后的原始文件名，不暴露服务器路径 |
+| `POST` | `/api/v1/resource-uploads` | `TEACHER` / `ADMIN` | 分片初始化/续传/秒传：提交 courseId/title/fileName/fileSize/sha256；同上传人相同指纹复用 UPLOADING 会话并返回已有分片；已有可用 blob 则直接创建新 DRAFT 资源并返回 COMPLETED |
+| `GET` | `/api/v1/resource-uploads/{uploadId}` | `TEACHER` / `ADMIN` | 仅上传人或 ADMIN 查询状态：uploadedParts、uploadedBytes、chunkSize、totalParts、resourceId |
+| `PUT` | `/api/v1/resource-uploads/{uploadId}/parts/{partNumber}` | `TEACHER` / `ADMIN` | 上传/重试一个分片（multipart file），partNumber 从 1；每片大小由服务端校验，重复同号覆盖，返回最新 uploadedParts |
+| `POST` | `/api/v1/resource-uploads/{uploadId}/complete` | `TEACHER` / `ADMIN` | 合并已齐分片并校验总大小、整体 SHA-256、内容容器与解压限制；通过才写入 blob 并创建 DRAFT 资源；缺片/篡改/非法文件 422 不留残缺资源；重复调用幂等 |
+| `DELETE` | `/api/v1/resource-uploads/{uploadId}` | `TEACHER` / `ADMIN` | 取消 UPLOADING 会话并清理分片文件；重复取消幂等，已完成 409；上传人或 ADMIN |
+| `GET` | `/api/v1/announcements` | 任意已登录角色 | 指定 courseId 分页；教师/ADMIN 可传 status，学员只返回 PUBLISHED；pinned DESC，其后按发布/更新时间、id 倒序 |
+| `POST` | `/api/v1/announcements` | `TEACHER` / `ADMIN` | 新建公告；status 可省略默认 DRAFT，pinned 可选默认 false；直接 PUBLISHED 时写 publishedAt；仅本课程教学团队成员或 ADMIN |
+| `GET` | `/api/v1/announcements/{announcementId}` | 任意已登录角色 | 公告详情；教师/ADMIN 全状态，学员仅可见 PUBLISHED 公告，其它 404 |
+| `PUT` | `/api/v1/announcements/{announcementId}` | `TEACHER` / `ADMIN` | 全量更新标题/内容/status/pinned；保持 PUBLISHED 不刷新发布时间，非 PUBLISHED 清空 publishedAt；仅团队成员或 ADMIN |
+| `DELETE` | `/api/v1/announcements/{announcementId}` | `TEACHER` / `ADMIN` | 删除课程公告（物理删除）；仅团队成员或 ADMIN |
+| `PATCH` | `/api/v1/announcements/{announcementId}/pin` | `TEACHER` / `ADMIN` | 仅切换 pinned 与更新时间，不改发布状态/publishedAt；草稿置顶不会向学员显示，发布后才在列表顶部 |
+
+此外，`GET /actuator/health` 已由 Actuator 实现并可公开访问（返回 `{"status":"UP"}`），它不在 `/api/v1` 下、不套用业务统一响应体，因此不列入本 OpenAPI 的 `paths`。运行时 SpringDoc 扫描应用控制器（认证与用户、课程与选课、资源与分片上传、公告、题库、测验、成绩），展示**49 个**已注册业务接口，不展示 Actuator 与测试控制器。
+
+> **范围边界：** M1 的 31 个操作与黄琦铮 1.3.2 的 18 个 M2 操作均已实现（49/49）。**文件转换/在线预览（1.3.4，王浩天）、学员资源区页面、公告栏学员页面（1.1.7，朱文清）、留言板（1.1.6）不在本契约新增操作内**；不得据 49 个接口宣称全组 M2 完成。R04 的预览目标仍需后续实现，下载仅作为原文件获取，不替代验收要求的在线预览。
 
 ## 统一约定
 
@@ -74,12 +97,12 @@
 | 40301 | 403 | 已登录但角色/数据范围不允许 | 是 |
 | 40401 | 404 | 资源不存在或按数据范围不可见 | 是 |
 | 40501 | 405 | HTTP 方法不支持 | 是 |
-| 40901 | 409 | 资源状态或唯一性冲突 | 是（注册用户名重复、课程编码重复、重复选课、删除已发布章节子树、非法测验状态迁移、重复答卷唯一性、已发布后改分等） |
+| 40901 | 409 | 资源状态或唯一性冲突 | 是（注册用户名重复、课程编码重复、重复选课、删除已发布章节子树、非法测验状态迁移、重复答卷唯一性、已发布后改分、已完成上传会话取消/继续上传分片等） |
 | 41501 | 415 | Content-Type 不支持 | 是 |
-| 42201 | 422 | 业务规则校验失败 | 是（课程章节成环、教学团队缺少负责人或包含非启用 TEACHER 账号、比例无解、超出题目满分、对选择题人工给分等） |
+| 42201 | 422 | 业务规则校验失败 | 是（课程章节成环、教学团队缺少负责人或包含非启用 TEACHER 账号、比例无解、超出题目满分、对选择题人工给分、资源超限/非法 OOXML/坏 UTF-8 Markdown、分片缺失或整体 SHA-256 不一致等） |
 | 50001 | 500 | 系统异常（仅通用提示） | 是 |
 
-## 关键业务规则（M1 已按契约实现）
+## 关键业务规则（M1 与黄琦铮 M2 已按契约实现）
 
 1. **题型与自动评分**：在线小测验只有 `CHOICE`、`SHORT_ANSWER`。`CHOICE` 交卷由服务端自动评分；当前契约按选项集合完全一致整题得满分，否则 0 分，不设部分分（Q-02 后续若确认部分分，须升版契约）。`SHORT_ANSWER` 只能 `PENDING_REVIEW` 或 `MANUALLY_GRADED`，不得自动给分、不得计入可发布总分直到全部批改。
 2. **成绩三态与发布**：`PENDING_REVIEW`（待批改）→ `PENDING_PUBLISH`（待教师确认发布）→ `PUBLISHED`（已发布）。无简答题的小测交卷后直接进入 `PENDING_PUBLISH`，仍不向学员返回成绩。只有教师确认发布（`POST /exams/{examId}/grades/publish`）后，`GET /grades/me` 才返回本人 `PUBLISHED` 记录；未发布记录在列表、计数和字段中均不泄露。发布前改分写审计日志，已发布后禁止直接改分（409）。
@@ -91,7 +114,11 @@
 8. **章节树与删除**：`chapters` 以 `parentId` 构树，服务端按父级、`sortOrder`、`id` 深度优先返回；新增/更新拒绝跨课程父章节，更新拒绝把自己挂到自身或后代（422 / 42201）。删除会连同整个后代子树；子树中任一章为 `PUBLISHED` 时返回 409 / 40901，先改为草稿才能删除；学员端详情只返回 `PUBLISHED` 章节。
 9. **选课与审计**：选课操作人/学员 ID 只来自登录态，不接收请求体越权指定；仅 `STUDENT` 可为本人选 `PUBLISHED` 课程，重复选课由预检与 `UNIQUE(course_id, student_id)` 双重保证 409。课程/章节/团队写入的 `created_by`、`updated_by` 均取当前登录用户，不信任前端传入。
 10. **教学团队**：全量替换，成员必须为启用的 `TEACHER` 账号（用户模块只读账号摘要校验，跨模块不直读 `sys_user*`），至少一名 `LEAD_TEACHER`；更新后权限立即按数据库事实重算，不缓存旧角色。
-11. **范围之外**：不设计期末成绩、加权总评、预警、退选课、资源上传/预览、邮件通知，也不设计成绩导入、汇总统计、导出。成绩只管理在线小测验（核定、发布、查询与核对）；R04/M2 另行补充契约版本。
+11. **资源可见性与权限**：`resource` 默认 DRAFT，只有 PUBLISHED 对学员可见/可下载；列表、详情、下载均由 `CourseAccessService` 判定课程范围，学员必须已选且课程 PUBLISHED。本课程教学团队任一人（`canTeach`）与 ADMIN 可直传/分片上传、编辑、删除资源；学员写接口 403，外团队/不可见资源 404。
+12. **资源文件安全与存储**：文件本体只存 `SPM_STORAGE_ROOT` 下，按小写 SHA-256 的内容寻址 blob（`blobs/<前2位>/<sha256>`），数据库仅保存相对 `storage_key` 和元数据；原始文件名清理路径/控制字符并仅用于展示与下载头。默认白名单 `.docx/.pptx/.md`、50 MiB、5 MiB 分片；这些是 Q-01 未回填前的工程默认值（可配置），不得表述为教师确认值。零字节、扩展名不符、伪装/损坏 OOXML、缺少必要容器部件、ZIP 解压超限/条目过多、非 UTF-8 Markdown 均 422 / 42201，不落元数据。
+13. **分片、断点续传与秒传**：初始化携带 fileSize/sha256；同一上传人/课程/文件名/大小/SHA-256/分片配置再次初始化时复用 UPLOADING 会话并返回已有 `uploadedParts`，前端只补缺失分片。分片编号 1..totalParts，服务端校验每片字节数（最后一片为余数）；重复上传同编号幂等覆盖。`complete` 再校验分片齐全、总大小、整体 SHA-256、容器/内容上限，全部通过才合并到 blob 并创建 DRAFT；缺片、哈希失败、非法文件 422 且不留残缺资源。相同 SHA-256/大小/扩展名已有可用 blob 时直接创建新的 DRAFT 资源元数据并复用物理 blob（秒传）；共享 blob 只有最后一个引用删除时才清理。上传会话只允许上传人或 ADMIN 访问，取消/完成状态迁移规则见契约。
+14. **公告发布与置顶**：公告有 DRAFT/PUBLISHED/ARCHIVED；首次发布（或撤回/归档后再次发布）写 `publishedAt`，保留 PUBLISHED 的编辑不刷新它，非 PUBLISHED 时清空；数据库 CHECK 再保证二者成对。`pinned` 只影响排序（pinned DESC，然后按发布时间/更新时间倒序、id 倒序），置顶草稿仍不对学员显示。学员仅见已选且 PUBLISHED 课程的 PUBLISHED 公告，不能借 status 访问草稿/归档；教师/ADMIN 可维护本课程全部公告。删除为物理删除。
+15. **审计与范围之外**：资源/公告的 `created_by`/`updated_by` 均取当前登录用户；上传会话记录 uploader_id 与 finishedAt，表审计字段不信任前端。不设计期末成绩、加权总评、预警、退选课、邮件通知，也不设计成绩导入、汇总统计、导出。**文件转换/在线预览、学员资源区页面/公告栏页面、留言板不在本次 1.3.2 接口范围**；下载原文件只是 R04 的正常能力，不替代必须实现的 Word/PPT/Markdown 在线预览。
 
 ## 校验方式与运行时文档
 
@@ -108,6 +135,6 @@ npm exec --yes --package=@redocly/cli@2.94.0 -- redocly lint docs/api/openapi-v1
 - OpenAPI JSON：`http://localhost:8080/v3/api-docs`
 - 健康检查：`http://localhost:8080/actuator/health`
 
-运行时 SpringDoc 包含已注册的 31 个业务接口，与 OpenAPI 中 `implemented` 操作一一对应；`openapi-v1.yaml` 不再包含 `pending-m1` 操作。修改契约须提前 1 天公告并同步前后端代码、测试、ER 与迁移；`V1` 冻结后不可直接手改。
+运行时 SpringDoc 包含已注册的 **49 个**业务接口，与 OpenAPI 中 `implemented` 操作一一对应（`InfrastructureIntegrationTest` 断言）；`openapi-v1.yaml` 无待实现操作。修改契约须提前 1 天公告并同步前后端代码、测试、ER 与迁移；`V1` 冻结后不可直接手改，后续共享表结构从 `V5` 起编号（`V4` 已用于本 M2 迁移）。
 
 详细技术依据见[项目启动会纪要暨技术路线决议 v1.3 修订稿](../../deliverables/SPM-8/kickoff/SPM-8%20项目启动会纪要暨技术路线决议.md) 4.4 节与[需求确认记录 v1.1 修订稿](../../deliverables/SPM-8/requirements/SPM-8%20需求确认记录.md)；两修订稿待组会追认，已发布基线为 v1.2 / v1.0。

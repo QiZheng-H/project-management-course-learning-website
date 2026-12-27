@@ -7,9 +7,9 @@
 
 | 项目 | 当前情况 |
 |:---|:---|
-| 当前阶段 | **M1 功能实现完成（分支内待评审合并）**：1.3.2 课程/选课/教师课程内容 10 个接口与 1.3.3 在线测验与成绩 17 个接口已全部实现，M1 契约 31/31 操作均标为 `implemented`；资源、公告、在线预览等 M2 范围不在本轮 |
+| 当前阶段 | **黄琦铮负责的 M2 功能完成（分支 `feat/1.3.2-m2-resources-announcements`，待评审合并）**：在 PR #8 的 M1 基础上新增资源与公告 18 个接口（课程资源 12、课程公告 6）；OpenAPI v1.2.0 共 49/49 操作 `implemented`。学员资源区页面、文件转换/在线预览（王浩天 1.3.4）、公告栏学员前端（朱文清 1.1.7）、留言板（1.1.6）仍不在本次范围 |
 | 管理基线 | 已完成第一次周报、第二次周报，并取得教师对 R04、R05、R10、R11 的需求确认。已发布基线为启动会决议 v1.2、需求确认记录 v1.0；2026-12-26 按分工及工时对调、R11 范围核减形成[启动会决议 v1.3 修订稿](<deliverables/SPM-8/kickoff/SPM-8 项目启动会纪要暨技术路线决议.md>)、[需求确认记录 v1.1 修订稿](<deliverables/SPM-8/requirements/SPM-8 需求确认记录.md>)与[成本工作簿修订版](<deliverables/SPM-8/week2/SPM-8 成本计划与挣值跟踪表.xlsx>)，均待组会追认 |
-| 应用代码 | **M1 业务层已完成（分支内）**：31 个业务接口全部注册（认证与账户 4、1.3.2 课程/章节/团队/选课 10、1.3.3 题库/组卷/测验/批改/成绩 17），操作类接口均做角色与课程数据范围校验。后端全量 **45 个测试通过**（新增课程与选课集成测试 7 个、测验成绩 5 个）；前端 `type-check` 与 `build` 通过，教师端新增“课程与教学团队”“题库与组卷（含导入、比例组卷）”，题库/组卷页面调用真实 API。学员端课程浏览/选课页面、管理员页面与注册页面尚未实现；资源、公告、预览属 M2。部署侧新增 Dockerfile、Nginx 与 Compose（HTTP/HTTPS）及备份恢复脚本，未启动 Docker 实测。系统测试记录见[M1 课程选课系统测试](docs/acceptance/M1-course-system-test.md)与[M1 测验成绩系统测试记录](docs/acceptance/M1-exam-grade-system-test.md) |
+| 应用代码 | **M1 31 个接口 + 黄琦铮 M2 18 个接口均已实现（共 49）**。后端全量 **54 个测试通过**（M2 新增资源集成测试 6、公告集成测试 3）；前端 `type-check` 与 `build` 通过，教师端新增“资源管理”（SHA-256、分片上传、断点续传/秒传、草稿/发布/撤回、受保护下载）与“公告管理”（草稿、发布/撤回、置顶、归档、删除）页面。其他 M2 范围仍未实现：学员端资源区/公告栏页面、文件转换与在线预览、留言板、管理员页面、前端注册页。资源服务采用 V4 迁移，文件内容按 SHA-256 存 `SPM_STORAGE_ROOT`，元数据存 H2。系统测试记录见[M2 资源与公告系统测试](docs/acceptance/M2-resource-announcement-system-test.md)、[M1 课程选课系统测试](docs/acceptance/M1-course-system-test.md)与[M1 测验成绩系统测试](docs/acceptance/M1-exam-grade-system-test.md) |
 | D4 预研结论 | **已完成真实转换与渲染**：[LibreOffice 预览预研](docs/research/D4-LibreOffice预览预研.md)。实测 LibreOffice `26.2.4.2`：`.docx`、`.pptx` 可转为可读静态 PDF；`.doc`、`.ppt` 仅 LibreOffice 往返样例，**部分支持**并有退化，真实 MS Office 旧文件待验证；Markdown 路线为 `markdown-it` + `DOMPurify`，本轮只确认路线、未实现页面。后端集成、字体/部署与 Q-01 建议见报告；Linux/Docker 未实测，不能用下载替代在线预览验收 |
 | 下一里程碑 | **M1（D14）**：演示核心业务闭环（现场验收包含学员自助注册）；**M2（D28）**：全部功能完成、部署并验收 |
 | 团队与周期 | 4 人 · 28 天 · 2 个 14 天冲刺 · 以敏捷为主、预测为辅的混合型生存期模型 |
@@ -53,15 +53,15 @@ SPM 是一个面向课程教学的 B/S 在线学习网站，分为学员端和�
 
 ```text
 .
-├── frontend/                  # Vue 3 + TypeScript + Vite 单页应用（登录、角色工作台、教师课程/题库/测验页面、学员测验/成绩页面）
-├── backend/                   # Spring Boot 3 模块化单体（认证、课程/选课、题库/组卷/测验/批改/成绩、Flyway、H2、集成测试）
+├── frontend/                  # Vue 3 + TypeScript + Vite 单页应用（教师课程/资源/公告/题库/测验页面、学员测验/成绩页面）
+├── backend/                   # Spring Boot 3 模块化单体（认证、课程/选课、资源/公告、题库/组卷/测验/批改/成绩、H2、集成测试）
 ├── deploy/                    # Dockerfile、Nginx（HTTP/HTTPS）、Docker Compose、环境变量模板与备份恢复脚本
 ├── tools/preview-spike/       # D4 可复现样例生成、转换与健壮性实验脚本及小型合成样例（不是 M1 业务代码）
 ├── docs/                      # 工程文档
-│   ├── api/                   # OpenAPI 3 接口契约（M1 31 个操作全部已实现）
-│   ├── acceptance/            # D3 技术自检、M1 开工前落实记录、1.3.2 课程与 1.3.3 成绩系统测试记录
+│   ├── api/                   # OpenAPI 3 接口契约 v1.2.0（49 个操作全部已实现）
+│   ├── acceptance/            # D3 技术自检、M1 开工前落实记录、M1 课程/成绩与 M2 资源公告系统测试
 │   ├── engineering/           # 组内工程约定与跨模块课程访问接口约定
-│   ├── database/              # M1 核心 ER 图、表清单、状态机与迁移说明
+│   ├── database/              # M1/M2 核心 ER 图、表清单、状态机与迁移说明
 │   ├── research/              # D4 资源在线预览预研报告及 5 张精选渲染证据图
 │   └── README.md              # 工程文档导航
 ├── deliverables/              # 课程过程交付物（按组别、周次归档）
@@ -92,13 +92,13 @@ SPM 是一个面向课程教学的 B/S 在线学习网站，分为学员端和�
 | [D3 技术自检记录](docs/acceptance/D3-self-check.md) | 2026-12-17 复测：后端 27 个测试、前端类型检查与构建、临时 H2 文件真实登录/权限/重启持久化、运行时 3 个认证路径；非教师验收签字 |
 | [D4 LibreOffice 预览预研报告](docs/research/D4-LibreOffice预览预研.md) | 真实转换矩阵（退出码、首轮/重复耗时、页数、PDF 大小、保真度）、失败/并发/超时证据、部署依赖与 M2 集成建议、Q-01 回答建议 |
 | [M1 开工前落实记录](docs/acceptance/M1-readiness-checklist.md) | 2026-12-26 对照待确认清单逐项记录已完成项、回归命令与结果、仍需教师/组会追认的事宜 |
-| [API 契约 v1](docs/api/openapi-v1.yaml) | 31 个操作：**全部已实现**（认证与账户 4、课程与选课 4、教师课程内容 6、题库/组卷/测验/批改/成绩 17）；统一响应、鉴权、分页、错误码、课程访问规则、评分/发布规则与示例 |
-| [ER 图与数据基线](docs/database/ER.md) | Mermaid `erDiagram`、19 张业务表说明、成绩状态机、组卷比例与导入结构、迁移与边界 |
+| [API 契约 v1.2.0](docs/api/openapi-v1.yaml) | 49 个操作：**全部已实现**（M1 认证/课程/题库/测验/成绩 31 + M2 资源 12、公告 6）；统一响应、鉴权、分页、错误码、资源分片/秒传、置顶/发布规则与示例 |
+| [ER 图与数据基线](docs/database/ER.md) | Mermaid `erDiagram`、23 张业务表说明（M1 19 + M2 资源/公告 4）、状态机、组卷比例/导入/分片结构、迁移与边界 |
 | [工程文档导航](<docs/README.md>) | 工程文档索引与编写约定 |
 
 ## 快速开始
 
-> **当前可用范围：认证与账户（含学员自助注册 API）、课程/章节/教学团队/选课 API、题库维护与比例组卷、在线测验与成绩全流程（题库 → 组卷 → 测验 → 作答 → 批改 → 发布 → 学员查分）。** 教师端已有“课程与教学团队”“题库与组卷”（含 `.xlsx` 导入与比例组卷）页面；学员端课程浏览/选课页面、管理员页面、前端注册页与资源/公告 M2 页面尚未实现。本地只需 **JDK 17** 与 **Node.js 20+（含 npm）**。H2 2.x 是后端依赖、随进程自动启动并写入仓库根目录 `data/`，**无需安装 MySQL/H2、无需 Docker、无需启动数据库容器、无需手动建库**。启动顺序为：后端（首次自动执行 Flyway）→ 前端。
+> **当前可用范围：M1 全部 31 个接口 + 黄琦铮 M2 的课程资源/公告 18 个接口（共 49）。** 教师端已有“课程与教学团队”“题库与组卷”“资源管理”（`.docx/.pptx/.md`，SHA-256、分片上传、断点续传/秒传、发布/撤回、受保护下载）、“公告管理”（草稿/发布/撤回/置顶/归档/删除）以及测验/批改/成绩页面。学员端课程浏览/选课、资源区、公告栏、管理员页面与前端注册页尚未实现；文件转换/在线预览属于王浩天 1.3.4，当前未实现。本地只需 **JDK 17** 与 **Node.js 20+（含 npm）**。H2 2.x 是后端依赖、随进程自动启动并写入仓库根目录 `data/`，资源文件在 `SPM_STORAGE_ROOT`（默认 `data/files`），**无需安装 MySQL/H2、无需 Docker、无需启动数据库容器、无需手动建库**。启动顺序为：后端（首次自动执行 Flyway）→ 前端。
 
 ### 1. 检查环境
 
@@ -142,7 +142,7 @@ cp deploy/.env.example deploy/.env
 
 - `deploy/.env` 仅用于本地开发/演示，已被 `.gitignore` 忽略，**不要提交**。`deploy/.env.example` 中的值只是本地占位，不是生产密钥。
 - 以 `dev` 配置从 `backend/` 或仓库根目录启动时，后端会自动读取 `../deploy/.env` 或 `./deploy/.env`；也可以不创建文件，直接通过操作系统环境变量注入同名变量（环境变量优先）。
-- `SPM_JWT_SECRET` 至少 32 字节；`SPM_DB_PATH=./data/spm` 的相对路径按**仓库根目录**解析；`SPM_DB_USERNAME`、`SPM_DB_PASSWORD` 是本地 H2 文件库的账号/口令，重启须保持一致。`SPM_STORAGE_ROOT` 是后续资源模块的配置占位，本轮不执行上传。
+- `SPM_JWT_SECRET` 至少 32 字节；`SPM_DB_PATH=./data/spm` 的相对路径按**仓库根目录**解析；`SPM_DB_USERNAME`、`SPM_DB_PASSWORD` 是本地 H2 文件库的账号/口令，重启须保持一致。`SPM_STORAGE_ROOT=./data/files` 是资源文件本地持久化目录（与 H2 文件一起备份）；该目录不应对 Nginx 静态暴露。可选 `SPM_STORAGE_MAX_FILE_SIZE_BYTES`（默认 52428800、单文件 50 MiB）、`SPM_STORAGE_CHUNK_SIZE_BYTES`（默认 5242880、分片 5 MiB）、`SPM_STORAGE_ALLOWED_EXTENSIONS`（默认 `.docx,.pptx,.md`，Q-01 仍待教师确认）。
 
 ### 3. 启动后端（终端 A，先启动）
 
@@ -160,7 +160,7 @@ cd backend
 sh ./mvnw spring-boot:run
 ```
 
-首次启动会自动创建 `data/spm.mv.db` 并执行 Flyway：`V1__init.sql`（19 张业务表与角色字典）→ `V2__dev_seed.sql`（仅 dev/test 的演示账号）→ `V3__exam_demo_seed.sql`（仅 dev/test 的演示课程、题库、试卷与在线测验）。日志出现 `Started SpmApplication`、`Successfully applied 3 migrations` 即就绪。**启动命令需在 `backend/` 目录执行**（或通过环境变量显式提供全部配置）。
+首次启动会自动创建 `data/spm.mv.db` 并执行 Flyway：`V1__init.sql`（19 张基线业务表与角色字典）→ `V2__dev_seed.sql`（仅 dev/test 的演示账号）→ `V3__exam_demo_seed.sql`（仅 dev/test 的演示课程、题库、试卷与在线测验）→ `V4__resources_and_announcements.sql`（资源、分片上传、公告 4 张新表）。日志出现 `Started SpmApplication`、`Successfully applied 4 migrations` 即就绪。**启动命令需在 `backend/` 目录执行**（或通过环境变量显式提供全部配置）。
 
 ### 4. 启动前端（终端 B）
 
@@ -187,7 +187,7 @@ npm run build
 | 前端开发服务器 | `http://localhost:5173`（Vite，端口 `5173`） |
 | 后端 API | `http://localhost:8080`（端口 `8080`） |
 | Actuator 健康检查 | `http://localhost:8080/actuator/health`（公开，返回 `{"status":"UP"}`） |
-| Swagger UI | `http://localhost:8080/swagger-ui.html`（展示已注册的 31 个业务接口） |
+| Swagger UI | `http://localhost:8080/swagger-ui.html`（展示已注册的 49 个业务接口） |
 | OpenAPI JSON（运行时） | `http://localhost:8080/v3/api-docs` |
 | H2 文件数据库 | 仓库根目录 `data/spm.mv.db`；**嵌入式，无独立端口、无管理页面** |
 
@@ -208,7 +208,9 @@ npm run build
 3. 点击“退出登录”回到 `/login`；此时直接访问 `http://localhost:5173/student` 应被路由守卫拦截并跳回登录页。再用 `teacher01 / Teacher@123` 登录，应进入 `/teacher` 教师工作台并显示 `TEACHER`。
 4. 已登录学员直接访问 `/teacher` 会进入 `403` 页面；访问不存在的路径显示 `404` 页面。
 5. 用 `teacher01 / Teacher@123` 登录后，侧栏“课程与教学团队”可用：新建课程草稿、编辑基本信息/发布状态、增改删章节、全量维护教学团队。`V3__exam_demo_seed.sql` 已提供 `SPM-DEMO` 演示课程、3 道题、1 张试卷与 1 场测验，可先直接体验“题库与组卷”和“在线测验/成绩发布”。
-6. “题库与组卷”可选择课程、新增/编辑/归档题目、用 `.xlsx` 批量导入并查看逐行错误、按题量/分值比例组卷。组卷结果会显示试卷编号与固化快照，随后在“在线测验”中填写该课程编号与试卷编号创建测验；完整页面操作说明见[前端说明](frontend/README.md)。学员端课程浏览/选课、管理员页面与教师资源公告页面尚未实现，不以假数据占位。
+6. “题库与组卷”可选择课程、新增/编辑/归档题目、用 `.xlsx` 批量导入并查看逐行错误、按题量/分值比例组卷。组卷结果会显示试卷编号与固化快照，随后在“在线测验”中填写该课程编号与试卷编号创建测验；完整页面操作说明见[前端说明](frontend/README.md)。
+7. 侧栏“资源管理”可选择课程，上传 `.docx/.pptx/.md`（浏览器计算 SHA-256；按服务端分片上传，可中断后继续，内容已存在时秒传），在列表编辑、下载、发布/撤回、删除。新资源默认草稿，发布后学员 API 才可见并可下载原文件。Word/PPT/Markdown 的**在线预览**由 1.3.4 另行实现，本页只做资源管理与下载。
+8. 侧栏“公告管理”可新建公告草稿、编辑、发布/撤回、置顶/取消置顶、归档与删除；置顶只影响排序，草稿被置顶也不会向学员公开。学员端资源区/公告栏页面由王浩天/朱文清按分工实现，当前仅后端 API 可用，不以假数据占位。
 
 **接口快速验证（Windows PowerShell，先保持后端运行）：**
 
@@ -250,7 +252,7 @@ try { Invoke-RestMethod -Uri 'http://localhost:8080/api/v1/auth/admin/access-che
 - **端口被占用**：`8080` 被占用时先确认占用进程归属；若不能释放，可参考下一条临时改用其它端口。`5173` 被占用时 Vite 会因 `strictPort` 直接报错，请释放端口。H2 不占用任何端口。
 - **确需临时改用其它后端端口**：默认端口和代理目标仍为 `8080`。仅本地排障时可在启动后端的终端设置 `$env:SERVER_PORT='8081'`，并在启动前端的终端设置 `$env:SPM_DEV_PROXY_TARGET='http://localhost:8081'`（详见 [前端说明](frontend/README.md)）；不要同时启动两个后端打开同一个 H2 文件。
 - **前端提示“无法连接服务”**：确认后端已启动且 `http://localhost:8080/actuator/health` 返回 `UP`；开发环境的 `/api` 代理只在 `npm run dev` 时生效，重启一次前端开发服务器。
-- **Swagger 能看到哪些接口**：运行时注册了 M1 契约的 31 个业务接口（认证与账户 4、课程与选课 4、教师课程内容 6、题库/组卷/测验/批改/成绩 17）；健康检查 `/actuator/health` 不在 OpenAPI 列表内。资源上传/预览等 M2 接口尚未新增契约，因此不在其中。
+- **Swagger 能看到哪些接口**：运行时注册了契约的全部 49 个业务接口（M1 31 + M2 课程资源 12、课程公告 6）；健康检查 `/actuator/health` 不在 OpenAPI 列表内。文件转换/在线预览与留言板等其它 M2 分工尚未新增契约。
 - **重置本地演示数据**：仅本地开发可先停止后端，再删除 `data/spm.mv.db`（或 `SPM_DB_PATH` 指向的文件），重新启动后端即可由 Flyway 自动重建；不要删除或提交他人的数据。
 
 ## 里程碑与当前任务

@@ -23,3 +23,7 @@ logging:
     com.spm: WARN
     org.flywaydb: INFO
     org.springframework: WARN
+
+# 测试也经过真实的本地存储路径；写入 backend/target（已被 .gitignore 忽略），不污染源码/开发数据。
+SPM_STORAGE_ROOT: ./backend/target/test-files
+SPM_STORAGE_CHUNK_SIZE_BYTES: 65536

@@ -14,16 +14,16 @@
 |:---|:---|:---|:---|
 | 公共底座 | 王浩天 | `backend/src/main/java/com/spm/SpmApplication.java`、`config/`、`common/`、`application*.yml`、`db/migration/`、根 `pom.xml` | 其他成员提 PR/issue，不并行直接改公共文件 |
 | 用户与权限 1.3.1 | 王浩天 | `auth/`、`user/`、`sys_user*` 表 | 注册已落地，其余用户管理按 M1 任务排期 |
-| 课程与资源 1.3.2 | 黄琦铮 | `course/`、`resource/`、`course*` 表 | 对外提供 `CourseAccessService` 与课程/章节/团队/选课 M1 接口（见下文）；资源 M2 |
+| 课程与资源 1.3.2 | 黄琦铮 | `course/`、`resource/`、`course*` 表 | 对外提供 `CourseAccessService` 与课程/章节/团队/选课 M1 接口、资源/分片上传/公告 M2 接口（见下文与[资源公告设计](resource-announcement-design.md)） |
 | 测试与成绩 1.3.3 | 朱家琦 | `exam/`、`grade/`、`question*`、`paper*`、`exam*`、`attempt*`、`grade*` 表 | 只调用课程模块 Service 判断归属 |
 | 文件转换与预览 1.3.4 | 王浩天 | `preview/`（M2） | 不进入 M1 契约和表结构 |
 | 前端外壳与角色路由 | 建议王浩天（组会指定） | `frontend/src/layouts/WorkbenchLayout.vue`、`frontend/src/router/index.ts`、`frontend/src/router/modules/types.ts`、`frontend/src/router/modules/index.ts`、`frontend/src/config/menu.ts` | 各角色/业务域只改自己的模块文件，不改外壳 |
 
 ## 2. 表归属与迁移规则
 
-- **表归属（只写自己的表）**：1.3.1：`sys_user`、`sys_role`、`sys_user_role`；1.3.2：`course`、`course_chapter`、`course_teaching_team`、`course_enrollment`；1.3.3：`question_import_batch`、`question_import_error`、`question`、`question_option`、`paper`、`paper_ratio_rule`、`paper_question`、`exam`、`exam_attempt`、`attempt_answer`、`grade`、`grading_audit_log`。**模块只写自己的表，跨模块只读走 Service 接口，不直接写对方表、不跨模块 JOIN 后回写。**
-- **迁移已执行不可改**：`backend/src/main/resources/db/migration/V1__init.sql`（19 张业务表与角色字典）、`backend/src/main/resources/db/dev/V2__dev_seed.sql`（dev/test 演示账号）和 `backend/src/main/resources/db/dev/V3__exam_demo_seed.sql`（dev/test 演示课程、题库、试卷与测验）已执行，不得修改。
-- **新迁移从 V4 起**：由王浩天统一分配版本号（`V4__<desc>.sql`、`V5__...`），同一 PR 只用未分配的号；不得两个人同时认领同一版本。数据库仍为 H2 2.x 文件/内存模式，不引入 MySQL/Redis/消息队列。
+- **表归属（只写自己的表）**：1.3.1：`sys_user`、`sys_role`、`sys_user_role`；1.3.2：`course`、`course_chapter`、`course_teaching_team`、`course_enrollment`、`resource`、`resource_upload_session`、`resource_upload_part`、`announcement`；1.3.3：`question_import_batch`、`question_import_error`、`question`、`question_option`、`paper`、`paper_ratio_rule`、`paper_question`、`exam`、`exam_attempt`、`attempt_answer`、`grade`、`grading_audit_log`。**模块只写自己的表，跨模块只读走 Service 接口，不直接写对方表、不跨模块 JOIN 后回写。**
+- **迁移已执行不可改**：`backend/src/main/resources/db/migration/V1__init.sql`（19 张 M1 业务表与角色字典）、`backend/src/main/resources/db/dev/V2__dev_seed.sql`（dev/test 演示账号）、`backend/src/main/resources/db/dev/V3__exam_demo_seed.sql`（dev/test 演示课程/题库/试卷/测验）与 `backend/src/main/resources/db/migration/V4__resources_and_announcements.sql`（M2 资源/分片/公告 4 表）已执行，不得修改。
+- **新迁移从 V5 起**：V4 已由 1.3.2 M2 使用；后续版本由王浩天统一分配（`V5__<desc>.sql`、`V6__...`），同一 PR 只用未分配的号；不得两个人同时认领同一版本。数据库仍为 H2 2.x 文件/内存模式，不引入 MySQL/Redis/消息队列。
 - **测试锁死解除**：`DatabaseConstraintIntegrationTest` 改为包含基线表并断言不出现期末/预警/加权表；`ProductionMigrationIsolationTest` 改为断言生产位置只迁移共享脚本、保留基线表且 `sys_user=0`、角色字典为 3；`InfrastructureIntegrationTest` 改为运行时 OpenAPI 已实现路径与契约 `x-implementation-status: implemented` 对齐，并用 `@Hidden` 排除测试支持接口。以后新增接口/迁移无需改这三处旧断言。
 
 ## 3. 错误码、响应与审计
@@ -36,7 +36,7 @@
 
 - 每人本地用 `SPM_DB_PATH` 指定自己的 H2 文件（相对仓库根解析），**不能多人共用 `data/spm.mv.db`**；同一文件只能被一个后端进程打开。
 - 自动化测试固定用独立内存库 `jdbc:h2:mem:spm_test`（`application-test.yml`），不写开发库。
-- **样例数据**：现有 dev/test 种子含 3 个演示账号（V2）与 1 门演示课程、题库、试卷、在线测验（V3）。后续演示用样例以“新增 dev 迁移（V4+，仅 `db/dev`）或测试夹具”为准，不改 V2/V3；前端只展示真实接口数据，不用假数据；联调 mock 统一从 OpenAPI 契约生成（如 Prism/mock server），不各写一份。
+- **样例数据**：现有 dev/test 种子含 3 个演示账号（V2）与 1 门演示课程、题库、试卷、在线测验（V3）；V4 只建资源/公告结构，不含演示资源/公告。后续演示用样例以“新增 dev 迁移（V5+，仅 `db/dev`）或测试夹具”为准，不改 V2/V3/V4；前端只展示真实接口数据，不用假数据；联调 mock 统一从 OpenAPI 契约生成（如 Prism/mock server），不各写一份。
 
 ## 5. 前端模块化约定
 
@@ -65,8 +65,8 @@
   - 后端：`cd backend; .\mvnw.cmd test`
   - OpenAPI：`npx --yes @redocly/cli@2.94.0 lint --extends=minimal docs/api/openapi-v1.yaml`
   - 前端：`cd frontend; npm run type-check; npm run build`
-  - 迁移：只改 `V4+`，禁止编辑 V1/V2/V3。
-- DoD：代码合并、编译/测试/类型检查通过、契约/迁移/README 同步、至少 1 人评审、实际人时已记录。当前后端全量测试 45 个通过（含 1.3.2 的 7 个课程集成用例与 1.3.3 的 5 个集成用例，见[课程系统测试记录](../acceptance/M1-course-system-test.md)与[成绩系统测试记录](../acceptance/M1-exam-grade-system-test.md)）。
+  - 迁移：只改 `V5+`，禁止编辑 V1/V2/V3/V4。
+- DoD：代码合并、编译/测试/类型检查通过、契约/迁移/README 同步、至少 1 人评审、实际人时已记录。当前后端全量测试 **54 个**通过（含 1.3.2 M2 资源 6、公告 3、课程 7 与 1.3.3 的 5 个集成用例，见[课程系统测试记录](../acceptance/M1-course-system-test.md)、[资源公告系统测试记录](../acceptance/M2-resource-announcement-system-test.md)与[成绩系统测试记录](../acceptance/M1-exam-grade-system-test.md)）。
 
 ## 9. 分支、接口变更与合并
 
