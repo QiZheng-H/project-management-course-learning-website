@@ -16,6 +16,9 @@ app:
     jwt:
       secret: test-only-jwt-secret-not-for-development-or-production-0123456789
       expiration-minutes: 30
+  preview:
+    cache-root: ./backend/target/test-preview/cache
+    work-root: ./backend/target/test-preview/work
 
 logging:
   level:

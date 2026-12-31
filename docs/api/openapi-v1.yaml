@@ -1,19 +1,20 @@
 openapi: 3.0.3
 info:
   title: SPM 在线学习平台 API
-  version: 1.3.0
+  version: 1.4.0
   description: |
-    SPM-8 项目接口契约 v1.3.0：在 M1 契约与 M2 / 1.3.2 资源公告契约基础上，新增陈宏宇分工的 M2 / 1.3.2 课程留言板（1.1.6）操作；资源与公告操作依据《SPM-8 需求确认记录》v1.1 修订稿（R04）、启动会 v1.3 修订稿、D4 预览预研的输入建议与项目工程约定编制，两修订稿仍待组会追认；留言板按课程项目 MVP 范围与现有 `CourseAccessService` 权限模型落地。
+    SPM-8 项目接口契约 v1.4.0：在 M1 契约与 M2 / 1.3.2 资源公告、课程留言板契约基础上，新增 1.3.4 文件转换与在线预览（王浩天分工）3 个操作；资源与公告操作依据《SPM-8 需求确认记录》v1.1 修订稿（R04）、启动会 v1.3 修订稿、D4 预览预研的输入建议与项目工程约定编制，两修订稿仍待组会追认；留言板按课程项目 MVP 范围与现有 `CourseAccessService` 权限模型落地；在线预览依据 D4《LibreOffice 预览预研》的技术结论（docx/pptx 经 LibreOffice headless 转 PDF、Markdown 前端安全渲染、失败降级下载原件）落地。
 
     ## 实现状态（必须与代码一致）
-    - **已实现（52 个）**：M1 的 31 个操作继续保持 implemented（认证与账户 4、课程与选课 4、教师课程内容 6、题库/组卷/测验/批改/成绩 17）；M2 / 1.3.2 资源与公告 18 个操作（资源策略/列表/直接上传/详情/更新/删除/下载 7、分片上传初始化/状态/分片/完成/取消 5、公告列表/创建/详情/编辑/删除/置顶 6）；本次新增 **M2 / 1.3.2 课程留言板 3 个操作**（留言分页列表、发表留言/回复、删除留言）。
-      当前契约全部 52 个操作均已实现（`x-implementation-status: implemented`），运行中的 SpringDoc/Swagger 展示全部已注册业务接口；Actuator 健康检查 `GET /actuator/health` 已实现但不属于 `/api/v1` 业务契约层，返回 `{"status":"UP"}`，不套用业务统一响应体。
-    - **本次 M2 范围仅为黄琦铮分工的 1.3.2 资源/公告（后端与教师端管理）与陈宏宇分工的 1.3.2 留言板（1.1.6，后端与学员端页面）**：学员资源区页面、文件转换/在线预览（1.3.4，王浩天）、公告栏学员前端（1.1.7，朱文清）仍不在本契约新增范围内；留言板不提供独立教师管理页，教师/管理员通过同一删除接口按课程管理权限管理留言。本契约不包含期末成绩、加权总评、预警或任何成绩统计/导出接口。
+    - **已实现（55 个）**：M1 的 31 个操作继续保持 implemented（认证与账户 4、课程与选课 4、教师课程内容 6、题库/组卷/测验/批改/成绩 17）；M2 / 1.3.2 资源与公告 18 个操作（资源策略/列表/直接上传/详情/更新/删除/下载 7、分片上传初始化/状态/分片/完成/取消 5、公告列表/创建/详情/编辑/删除/置顶 6）；M2 / 1.3.2 课程留言板 3 个操作（留言分页列表、发表留言/回复、删除留言）；本次新增 **1.3.4 文件在线预览 3 个操作**（读取预览状态、发起或重试转换、读取预览内容）。
+      当前契约全部 55 个操作均已实现（`x-implementation-status: implemented`），运行中的 SpringDoc/Swagger 展示全部已注册业务接口；Actuator 健康检查 `GET /actuator/health` 已实现但不属于 `/api/v1` 业务契约层，返回 `{"status":"UP"}`，不套用业务统一响应体。
+    - **本次新增范围为 1.3.4 文件转换与在线预览（王浩天分工）**：后端提供 `.docx/.pptx` 经 LibreOffice headless 转 PDF 的有界异步转换与 `.md` 原始文本读取，学员资源页与教师资源页共用预览弹窗；`.doc/.ppt` 不在白名单与预览支持范围；仅覆盖已发布/可见的 `.md/.docx/.pptx`，不保证复杂版式/字体 100% 还原，失败时统一提示并降级为下载原件。管理员资源页、公告栏学员前端（1.1.7，朱文清）与其余 M2 前端页面不在本契约新增范围内；留言板不提供独立教师管理页，教师/管理员通过同一删除接口按课程管理权限管理留言。本契约不包含期末成绩、加权总评、预警或任何成绩统计/导出接口。
 
     ## 角色与数据范围（M1/M2 执行口径，待课程方最终确认）
     - `ADMIN` 为平台管理员，可管理全部课程及其资源、公告、题库、试卷、测验与成绩，不另设“课程授权给管理员”的配置。
     - `TEACHER` 仅可管理自己所属教学团队课程下的内容、资源、公告、试卷、测验与成绩；非本课程教师访问本团队不可见资源按 404 处理，不泄露课程内部数据；可见资源上的负责人级操作权限不足按 403（B-05 已落地，由课程模块 `CourseAccessService` 统一判定）。教学团队成员维护资源/公告使用 `canTeach`；资源或公告本身无单独的负责人级限制。
     - `STUDENT` 仅可浏览可见课程、选课、读取已选且已发布课程的已发布资源/公告与元数据、下载资源、作答本人答卷与查询本人已发布的在线小测验成绩；不能上传、编辑、删除或置顶。
+    - 在线预览（1.3.4 已实现）：读取预览状态、发起/重试转换与读取预览内容三个操作与 `downloadResource` 复用完全相同的可见性口径——`ADMIN` 可预览全部课程资源；`TEACHER` 仅可预览自己可教（课程负责人或教学团队成员）课程下的资源；`STUDENT` 仅可预览已选且课程 `PUBLISHED` 的课程下的 `PUBLISHED` 资源；不可见或资源已删除统一返回 404，不泄露资源是否存在。预览入口不改变资源状态，也不绕过下载权限。
     - 课程留言板（M2 / 1.3.2 已实现）：`STUDENT` 仅可查看、发表、回复和删除（仅本人）已选且 `PUBLISHED` 课程下的留言；`TEACHER` 仅可访问自己所属教学团队课程下的留言，其中课程负责人（`LEAD_TEACHER`）可删除本课程任意留言，非负责人教师仅可删除本人留言；`ADMIN` 可查看、发表并删除任意课程留言。作者一律取自登录令牌。非课程可见者访问、发言或删除统一按 404 处理，不泄露课程或留言是否存在；课程可见但非作者且无课程管理权限者删除他人留言返回 403。
     - 学员账号由公开注册接口创建且只能获得 `STUDENT` 角色；教师与管理员账号由初始化数据或管理员运维流程创建，不提供公开自助注册。
 
@@ -37,12 +38,19 @@ info:
     | 40401 | 404 | 资源不存在，或按数据范围不可见（不泄露资源是否存在） |
     | 40501 | 405 | HTTP 方法不支持 |
     | 40901 | 409 | 资源状态冲突（重复选课、状态机不允许、重复提交后的冲突等） |
+    | 40902 | 409 | 预览尚未就绪（转换仍在排队或进行中），可稍后重试或下载原件 |
+    | 40903 | 409 | 预览生成失败，请下载原文件 |
     | 41501 | 415 | Content-Type 不支持 |
     | 42201 | 422 | 业务规则校验失败（比例无解、题目/分值不满足约束、试卷或测验不可操作等） |
+    | 42202 | 422 | 该资源类型暂不支持在线预览（仅 `.md/.docx/.pptx` 支持） |
+    | 42203 | 422 | 资源文件内容无效或已损坏，无法预览（空文件、非法容器、伪装后缀等） |
+    | 42204 | 422 | 资源文件超出预览大小限制，请下载原文件 |
     | 50001 | 500 | 系统异常（仅返回通用提示，详情只记录在服务端日志） |
+    | 50301 | 503 | 预览转换队列繁忙（有界队列已满），请稍后重试或下载原文件 |
+    | 50302 | 503 | 预览转换服务暂不可用（未检测到 LibreOffice 或转换器不可用），请下载原文件 |
 
-    > 除登录失败固定为 `40102` 外，401 通常为 `40101`；详细错误以实际 `code` 为准。M1/M2 已实现接口统一复用上述通用码，不新增模块专属错误码。资源上传超限/非法容器/文件内容与声明不一致使用 42201；上传会话状态不适合继续操作使用 40901。
-  x-contract-baseline: M1 P0 v1 + M2 1.3.2 resources/announcements + message board
+    > 除登录失败固定为 `40102` 外，401 通常为 `40101`；详细错误以实际 `code` 为准。M1/M2 业务接口复用上述通用码；1.3.4 在线预览新增 `40902/40903/42202/42203/42204/50301/50302` 用于同步返回稳定的预览错误。异步转换失败不作为 HTTP 错误抛出：`GET/POST /resources/{resourceId}/preview` 返回 `status=FAILED` 与稳定 `errorCode`（`PREVIEW_TIMEOUT`、`PREVIEW_CONVERTER_FAILED`、`PREVIEW_OUTPUT_INVALID`、`PREVIEW_OUTPUT_UNAVAILABLE`、`PREVIEW_CONVERTER_UNAVAILABLE`、`PREVIEW_SOURCE_INVALID`）及 `retryable`，详情只记录在服务端日志；客户端可下载原件或稍后重试。资源上传超限/非法容器/文件内容与声明不一致使用 42201；上传会话状态不适合继续操作使用 40901。
+  x-contract-baseline: M1 P0 v1 + M2 1.3.2 resources/announcements + message board + 1.3.4 resource preview
 servers:
   - url: /
     description: 同源 API（本地开发浏览器通过 Vite 将 /api 代理到 http://localhost:8080；在线调试时使用当前后端服务地址）
@@ -69,6 +77,8 @@ tags:
     description: 已实现：教师/ADMIN 新建、编辑、发布/撤回、置顶、删除；学员仅可见已选且 PUBLISHED 课程下的 PUBLISHED 公告，置顶优先。
   - name: 课程留言板（M2 已实现）
     description: 已实现：课程可见者分页查看留言（主留言内嵌一层回复）、发表主留言或回复、删除留言（作者本人或课程管理者）；未提供多级回复、审批、敏感词、点赞与附件。
+  - name: 资源在线预览（1.3.4 已实现）
+    description: 已实现：docx/pptx 经有界队列异步转换为 PDF 后按页预览，Markdown 前端安全渲染；预览权限与下载一致，失败或超时降级为下载原件。转换结果缓存键含 resourceId、源文件 sha256 与转换器版本；`.doc/.ppt` 不支持。
 paths:
   /api/v1/auth/register:
     post:
@@ -1498,6 +1508,128 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/resources/{resourceId}/preview:
+    parameters:
+      - $ref: '#/components/parameters/ResourceIdPath'
+    get:
+      operationId: getResourcePreview
+      tags:
+        - 资源在线预览（1.3.4 已实现）
+      x-implementation-status: implemented
+      summary: 读取资源在线预览状态
+      description: |
+        已实现。无副作用，仅返回当前登录用户可见资源的预览描述。`.md` 直接返回 `READY/MARKDOWN`；`.docx/.pptx` 返回 `NOT_STARTED/QUEUED/CONVERTING/READY/FAILED`。可见性口径与 `downloadResource` 完全一致（未登录 401、不可见或已删除 404）。
+        异步转换失败不作为 HTTP 错误抛出：返回 `status=FAILED` 与稳定 `errorCode`、`message`、`retryable`，内部 stderr、路径与堆栈只记录服务端日志。缓存键为 `sha256(resourceId|源文件sha256|转换器版本|pdf-v1)`，不依赖不稳定的 PDF 哈希；缓存位于可配置目录，不直接被 Web 静态暴露，只能经鉴权后的 `/preview/content` 读取。服务重启后内存中的排队/进行中状态丢失，资源回到 `NOT_STARTED`（已落盘缓存仍为 `READY`），可重新 POST。
+      x-required-roles: [STUDENT, TEACHER, ADMIN]
+      responses:
+        '200':
+          description: 当前预览描述；`status=READY` 时可用 `GET /preview/content` 读取内容
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourcePreviewApiResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: startResourcePreview
+      tags:
+        - 资源在线预览（1.3.4 已实现）
+      x-implementation-status: implemented
+      summary: 发起或重试资源在线预览转换
+      description: |
+        已实现。`POST` 为幂等语义的“确保预览可用”：同一资源同一缓存键的并发请求单飞合并为一个转换任务，不重复占用队列。
+        - 缓存已存在或 `.md`：`200`，`status=READY`，不触发转换；
+        - 新任务或已有任务排队/转换中：`202`，返回 `QUEUED/CONVERTING`，客户端按 `GET /preview` 轮询（建议间隔 1–1.5s，直到 `READY/FAILED` 或客户端超时）；
+        - 上次任务 `FAILED`：重新入队（显式重试）；`retryable=false` 的错误（如源文件无效、输出校验失败）通常仍会失败，前端应引导下载原件；
+        - `.docx/.pptx` 需 LibreOffice headless 转 PDF：使用有界线程池（默认并发 2、队列 8）、单任务超时（默认 60s）、可重试失败最多尝试 2 次并清理进程树；每次转换使用独立 `UserInstallation`、输入/输出/临时目录；转换完成后校验 PDF 头、`%%EOF`、`startxref`、页数（1–500）与大小（≤100MiB）后才原子发布到缓存。
+        - 源文件在入队前重新校验类型、大小（≤50MiB）、非空及 OOXML/Markdown 内容；转换失败不影响资源下载。`.doc/.ppt` 返回 422/42202。
+      x-required-roles: [STUDENT, TEACHER, ADMIN]
+      responses:
+        '200':
+          description: 预览已就绪（Markdown 或命中缓存）或无需转换
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourcePreviewApiResponse'
+        '202':
+          description: 预览转换已入队或正在进行，请轮询 `GET /preview`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourcePreviewApiResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/resources/{resourceId}/preview/content:
+    parameters:
+      - $ref: '#/components/parameters/ResourceIdPath'
+    get:
+      operationId: getResourcePreviewContent
+      tags:
+        - 资源在线预览（1.3.4 已实现）
+      x-implementation-status: implemented
+      summary: 读取资源预览内容
+      description: |
+        已实现。在 `GET/POST /preview` 返回 `status=READY` 后读取预览内容：
+        - `.md`：返回 `text/markdown; charset=utf-8` 原始文本；客户端必须用 `markdown-it`（禁用原始 HTML）渲染并经 `DOMPurify` 白名单净化后才可写入 DOM，禁止直接 `v-html` 原始内容；
+        - `.docx/.pptx`：返回 `application/pdf` 二进制流，前端使用 `pdfjs-dist` 按页渲染，支持翻页与缩放。
+        响应均带 `Content-Disposition: inline`、`X-Content-Type-Options: nosniff` 与 `Cache-Control: private, no-store`；Markdown 额外带 `Content-Security-Policy: default-src 'none'; sandbox`。未就绪返回 409/40902，已失败返回 409/40903，类型不支持/源非法/超出预览大小返回 422/42202、42203、42204；无权或资源已删除返回 404；下载原件不受预览失败影响。
+      x-required-roles: [STUDENT, TEACHER, ADMIN]
+      responses:
+        '200':
+          description: 预览内容（`application/pdf` 或 `text/markdown`，以响应 Content-Type 区分）
+          headers:
+            Content-Disposition:
+              description: 强制 inline；文件名按 RFC 5987 UTF-8 编码
+              schema:
+                type: string
+            X-Content-Type-Options:
+              description: 固定为 nosniff
+              schema:
+                type: string
+            Cache-Control:
+              description: 固定为 private, no-store，避免共享缓存越权
+              schema:
+                type: string
+            Content-Security-Policy:
+              description: 仅 Markdown 响应携带，固定为 default-src 'none'; sandbox
+              schema:
+                type: string
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            text/markdown:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/resource-uploads:
     post:
       operationId: initResourceUpload
@@ -2153,6 +2285,16 @@ components:
           example:
             code: 50001
             message: 系统繁忙，请稍后重试
+            data: null
+    ServiceUnavailable:
+      description: 服务暂时不可用：预览转换队列已满（50301）或预览转换器不可用（50302），不包含内部路径或命令细节
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: 50301
+            message: 预览转换队列繁忙，请稍后重试
             data: null
   schemas:
     ApiResponse:
@@ -4310,6 +4452,63 @@ components:
           format: int64
           minimum: 1
           example: 5242880
+    PreviewRenderMode:
+      type: string
+      description: 预览渲染方式；`MARKDOWN` 由前端 markdown-it + DOMPurify 安全渲染，`PDF` 由前端 pdfjs-dist 按页渲染
+      enum: [MARKDOWN, PDF]
+      example: PDF
+    PreviewStatus:
+      type: string
+      description: 预览状态。`NOT_STARTED`（未发起或服务重启后未完成）；`QUEUED`（已进入有界队列）；`CONVERTING`（LibreOffice 转换中）；`READY`（预览内容可读取，或 Markdown 直接可读）；`FAILED`（转换失败，`errorCode/message/retryable` 有效，可下载原件或重新 POST 重试）
+      enum: [NOT_STARTED, QUEUED, CONVERTING, READY, FAILED]
+      example: CONVERTING
+    ResourcePreviewData:
+      type: object
+      description: 资源在线预览描述。异步转换失败以 `status=FAILED` 表达而非 HTTP 错误；仅同步拒绝（未登录、不可见、类型不支持、源无效、过大、队列满、转换器不可用）使用 HTTP 错误码。
+      required: [resourceId, fileName, extension, renderMode, status, errorCode, message, retryable]
+      properties:
+        resourceId:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 21
+        fileName:
+          type: string
+          description: 服务端清理后的原始文件名（仅用于展示）
+          example: 范围管理讲义.docx
+        extension:
+          type: string
+          enum: [.docx, .pptx, .md]
+          description: 服务端按白名单归一化后的扩展名；`.doc/.ppt` 不在支持范围
+          example: .docx
+        renderMode:
+          $ref: '#/components/schemas/PreviewRenderMode'
+        status:
+          $ref: '#/components/schemas/PreviewStatus'
+        errorCode:
+          type: string
+          nullable: true
+          enum: [PREVIEW_TIMEOUT, PREVIEW_CONVERTER_FAILED, PREVIEW_OUTPUT_INVALID, PREVIEW_OUTPUT_UNAVAILABLE, PREVIEW_CONVERTER_UNAVAILABLE, PREVIEW_SOURCE_INVALID]
+          description: 仅 `status=FAILED` 时非空，稳定失败码（不含 stderr、路径或堆栈）；其余状态为 `null`。`PREVIEW_TIMEOUT`：超时且已终止进程树；`PREVIEW_CONVERTER_FAILED`：转换器非零退出；`PREVIEW_OUTPUT_INVALID`：产物未通过 PDF 校验或未生成唯一 PDF；`PREVIEW_OUTPUT_UNAVAILABLE`：发布/IO 暂不可用或写入失败；`PREVIEW_CONVERTER_UNAVAILABLE`：转换器不可用；`PREVIEW_SOURCE_INVALID`：源文件在转换前失效或内容无效
+          example: null
+        message:
+          type: string
+          nullable: true
+          description: 仅 `status=FAILED` 时的安全用户提示，可直接展示，不含内部细节
+          example: null
+        retryable:
+          type: boolean
+          description: 仅 `status=FAILED` 且失败类别可重试（超时、转换器失败、产物暂不可用）时为 `true`；前端可提示重试，否则建议下载原件；非 FAILED 状态为 `false`
+          example: false
+      example:
+        resourceId: 21
+        fileName: 范围管理讲义.docx
+        extension: .docx
+        renderMode: PDF
+        status: CONVERTING
+        errorCode: null
+        message: null
+        retryable: false
     ResourcePageData:
       allOf:
         - $ref: '#/components/schemas/PageInfo'
@@ -4599,6 +4798,14 @@ components:
           properties:
             data:
               $ref: '#/components/schemas/ResourcePolicyData'
+    ResourcePreviewApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/ResourcePreviewData'
     ResourceUploadApiResponse:
       allOf:
         - $ref: '#/components/schemas/ApiResponse'

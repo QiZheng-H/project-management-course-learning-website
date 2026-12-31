@@ -68,14 +68,29 @@ management:
 info:
   app:
     name: SPM 在线学习平台后端
-    stage: M2 1.3.2 资源与公告开发中
-    implementation: M1 31 个接口与 1.3.2 资源/公告 18 个 M2 接口已实现；其余 M2 分工另行接入
+    stage: M2 1.3.4 资源在线预览已实现
+    implementation: M1 31 个接口、1.3.2 资源/公告 18 个接口、1.3.4 资源在线预览 3 个接口（共 55 个业务操作）已实现；其余 M2 分工另行接入
 
 app:
   security:
     jwt:
       secret: ${SPM_JWT_SECRET}
       expiration-minutes: ${SPM_JWT_TTL_MINUTES:120}
+  preview:
+    # 预览缓存与临时工作目录：相对路径基于仓库根目录解析，生产环境建议用绝对路径并置于应用数据盘。
+    cache-root: ${SPM_PREVIEW_CACHE_ROOT:./data/preview}
+    work-root: ${SPM_PREVIEW_WORK_ROOT:./data/preview-work}
+    max-concurrency: ${SPM_PREVIEW_MAX_CONCURRENCY:2}
+    queue-capacity: ${SPM_PREVIEW_QUEUE_CAPACITY:8}
+    timeout: ${SPM_PREVIEW_TIMEOUT:60s}
+    max-attempts: ${SPM_PREVIEW_MAX_ATTEMPTS:2}
+    max-source-bytes: ${SPM_PREVIEW_MAX_SOURCE_BYTES:52428800}
+    max-pdf-bytes: ${SPM_PREVIEW_MAX_PDF_BYTES:104857600}
+    max-pdf-pages: ${SPM_PREVIEW_MAX_PDF_PAGES:500}
+    # 转换器标识参与缓存键；升级 LibreOffice 或字体环境后请同步调整，旧缓存随之失效。
+    converter-version: ${SPM_PREVIEW_CONVERTER_VERSION:26.2.4}
+    # 留空时按 PATH 与常见安装位置自动探测；也可显式指定 soffice.com / soffice 的绝对路径。
+    libreoffice-executable: ${SPM_PREVIEW_LIBREOFFICE_EXECUTABLE:${SPM_SOFFICE:}}
 
 logging:
   level:
