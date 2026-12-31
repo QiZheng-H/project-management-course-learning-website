@@ -18,8 +18,11 @@ const route = useRoute()
 const auth = useAuthStore()
 
 const formRef = ref<FormInstance>()
+// 从注册页返回时保留（后端规范化后的）用户名，用户只需输入密码即可登录。
+const prefilledUsername =
+  typeof route.query.username === 'string' ? route.query.username.slice(0, 64) : ''
 const form = reactive<LoginRequest>({
-  username: '',
+  username: prefilledUsername,
   password: '',
 })
 const rules: FormRules<LoginRequest> = {
@@ -29,6 +32,7 @@ const rules: FormRules<LoginRequest> = {
 const submitting = ref(false)
 const errorMessage = ref('')
 const sessionExpired = computed(() => route.query.expired === '1')
+const registrationSucceeded = computed(() => route.query.registered === '1')
 
 const foundations = [
   {
@@ -41,7 +45,7 @@ const foundations = [
   },
   {
     title: '阶段边界清晰',
-    description: '当前只交付可运行骨架，业务工作台如实标注为待实现。',
+    description: '课程、题库、测验与成绩等 M1 能力已分角色开放；未开放项如实标注。',
   },
 ]
 
@@ -116,7 +120,7 @@ async function handleSubmit(): Promise<void> {
       </div>
 
       <footer class="showcase__footer">
-        <span>D1—D3 技术奠基 · 可运行骨架</span>
+        <span>SPM-8 · M1 功能迭代</span>
         <span>BUILD 0.1.0</span>
       </footer>
     </section>
@@ -135,7 +139,15 @@ async function handleSubmit(): Promise<void> {
         </header>
 
         <el-alert
-          v-if="sessionExpired && !errorMessage"
+          v-if="registrationSucceeded && !errorMessage"
+          class="login-alert"
+          title="注册成功，请使用新账号登录。"
+          type="success"
+          :closable="false"
+          show-icon
+        />
+        <el-alert
+          v-if="sessionExpired && !registrationSucceeded && !errorMessage"
           class="login-alert"
           title="登录状态已失效，请重新登录。"
           type="info"
@@ -194,9 +206,14 @@ async function handleSubmit(): Promise<void> {
           </el-button>
         </el-form>
 
+        <p class="login-switch">
+          没有账号？
+          <router-link class="login-switch__link" :to="{ name: 'register' }">去注册</router-link>
+        </p>
+
         <div class="login-hint">
           <el-icon :size="16"><InfoFilled /></el-icon>
-          <p>演示账号与启动方式见仓库 README。当前阶段仅开放登录与身份校验，业务功能尚未实现。</p>
+          <p>演示账号与启动方式见仓库 README。登录后按角色显示已开放的业务菜单。</p>
         </div>
 
         <footer class="login-card__footer">
@@ -591,12 +608,33 @@ async function handleSubmit(): Promise<void> {
   transform: translateX(3px);
 }
 
+.login-switch {
+  margin: 15px 0 0;
+  color: #6a7b8f;
+  font-size: 13px;
+  text-align: center;
+}
+
+.login-switch__link {
+  color: #0f766e;
+  font-weight: 650;
+  border-radius: 4px;
+  transition: color 0.2s ease;
+}
+
+.login-switch__link:hover,
+.login-switch__link:focus-visible {
+  color: #0b5d57;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .login-hint {
   display: flex;
   align-items: flex-start;
   gap: 9px;
   padding: 13px 14px;
-  margin-top: 25px;
+  margin-top: 16px;
   color: #687b8f;
   background: #f5f8fa;
   border: 1px solid #edf1f4;

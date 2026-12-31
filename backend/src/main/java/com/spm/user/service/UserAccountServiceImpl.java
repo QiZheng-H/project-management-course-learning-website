@@ -15,7 +15,10 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class UserAccountServiceImpl implements UserAccountService {
@@ -89,6 +92,31 @@ public class UserAccountServiceImpl implements UserAccountService {
         }
         return new UserPrincipal(user.getId(), user.getUsername(), user.getPasswordHash(),
                 user.getDisplayName(), true, List.of("STUDENT"));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<UserAccountLookup> findAccountsByIds(Collection<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return List.of();
+        }
+        List<Long> ids = userIds.stream()
+                .filter(Objects::nonNull)
+                .filter(id -> id > 0)
+                .distinct()
+                .toList();
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return userMapper.selectBatchIds(ids).stream()
+                .sorted(Comparator.comparing(SysUser::getId))
+                .map(user -> new UserAccountLookup(
+                        user.getId(),
+                        user.getUsername(),
+                        user.getDisplayName(),
+                        Boolean.TRUE.equals(user.getEnabled()),
+                        roleMapper.selectRoleCodesByUserId(user.getId())))
+                .toList();
     }
 
     private boolean usernameExists(String username) {

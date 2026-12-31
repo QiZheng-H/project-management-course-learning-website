@@ -48,6 +48,10 @@ function fallbackMessage(status: number | undefined): string {
       return '无权执行该操作'
     case 404:
       return '请求的资源不存在'
+    case 409:
+      return '当前资源状态不允许该操作'
+    case 422:
+      return '业务规则校验失败，请检查输入或文件'
     case 500:
       return '服务暂时不可用，请稍后重试'
     default:
@@ -65,6 +69,9 @@ httpClient.interceptors.request.use((config) => {
 
 httpClient.interceptors.response.use(
   (response) => {
+    if (response.config.responseType === 'blob' || response.config.responseType === 'arraybuffer') {
+      return response
+    }
     const body = response.data as Partial<ApiResponse<unknown>> | undefined
     if (!body || typeof body.code !== 'number') {
       return Promise.reject(new ApiError('服务返回格式异常', -1, response.status))
@@ -81,7 +88,7 @@ httpClient.interceptors.response.use(
     if (error.code === 'ECONNABORTED') {
       message = '请求超时，请检查后端服务后重试'
     } else if (!error.response) {
-      message = '无法连接服务，请确认后端已在 8080 端口启动'
+      message = '无法连接服务，请确认后端服务已启动后重试'
     } else {
       message = typeof body?.message === 'string' && body.message.trim()
         ? body.message
@@ -116,6 +123,17 @@ export async function request<T>(config: AxiosRequestConfig): Promise<T> {
     throw new ApiError(body?.message ?? '请求失败', body?.code ?? -1, response.status)
   }
   return body.data
+}
+
+/**
+ * 受保护二进制下载：仍走同一 JWT 拦截器与 401/403 处理，但不按 JSON 统一响应体解码。
+ */
+export async function downloadBlob(config: AxiosRequestConfig): Promise<Blob> {
+  const response = await httpClient.request<Blob>({
+    ...config,
+    responseType: 'blob',
+  })
+  return response.data
 }
 
 export function getErrorMessage(error: unknown, fallback = '操作失败，请稍后重试'): string {

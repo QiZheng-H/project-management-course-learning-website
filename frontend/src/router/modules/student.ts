@@ -1,4 +1,12 @@
-import { Collection, Notebook, Reading, Tickets } from '@element-plus/icons-vue'
+import {
+  Bell,
+  ChatDotRound,
+  Collection,
+  FolderOpened,
+  Notebook,
+  Reading,
+  Tickets,
+} from '@element-plus/icons-vue'
 import type { RoleRouteModule } from './types'
 
 export const studentModule: RoleRouteModule = {
@@ -24,6 +32,36 @@ export const studentModule: RoleRouteModule = {
       component: () => import('@/views/student/StudentGradesView.vue'),
       meta: { requiresAuth: true, roles: ['STUDENT'], title: '我的小测成绩' },
     },
+    {
+      path: '/student/courses',
+      name: 'student-courses',
+      component: () => import('@/views/student/StudentCoursesView.vue'),
+      meta: { requiresAuth: true, roles: ['STUDENT'], title: '课程与选课' },
+    },
+    {
+      path: '/student/courses/:courseId',
+      name: 'student-course-detail',
+      component: () => import('@/views/student/StudentCourseDetailView.vue'),
+      meta: { requiresAuth: true, roles: ['STUDENT'], title: '课程详情' },
+    },
+    {
+      path: '/student/resources',
+      name: 'student-resources',
+      component: () => import('@/views/student/StudentResourcesView.vue'),
+      meta: { requiresAuth: true, roles: ['STUDENT'], title: '课程资源' },
+    },
+    {
+      path: '/student/announcements',
+      name: 'student-announcements',
+      component: () => import('@/views/student/StudentAnnouncementsView.vue'),
+      meta: { requiresAuth: true, roles: ['STUDENT'], title: '课程公告' },
+    },
+    {
+      path: '/student/message-board',
+      name: 'student-message-board',
+      component: () => import('@/views/student/StudentMessageBoardView.vue'),
+      meta: { requiresAuth: true, roles: ['STUDENT'], title: '课程留言板' },
+    },
   ],
   menu: [
     {
@@ -41,8 +79,8 @@ export const studentModule: RoleRouteModule = {
       order: 20,
       icon: Collection,
       description: '浏览已发布课程、查看章节并选课',
-      status: 'pending-m1',
-      plannedRouteName: 'student-courses',
+      status: 'available',
+      routeName: 'student-courses',
     },
     {
       key: 'student-learning',
@@ -61,6 +99,33 @@ export const studentModule: RoleRouteModule = {
       description: '查看教师确认发布后的小测成绩',
       status: 'available',
       routeName: 'student-grades',
+    },
+    {
+      key: 'student-message-board',
+      label: '课程留言板',
+      order: 35,
+      icon: ChatDotRound,
+      description: '在已选课程中查看、发表与回复留言',
+      status: 'available',
+      routeName: 'student-message-board',
+    },
+    {
+      key: 'student-resources',
+      label: '课程资源',
+      order: 50,
+      icon: FolderOpened,
+      description: '查看已选课程的已发布资源并下载原文件',
+      status: 'available',
+      routeName: 'student-resources',
+    },
+    {
+      key: 'student-announcements',
+      label: '课程公告',
+      order: 60,
+      icon: Bell,
+      description: '查看已选课程的已发布公告与置顶公告',
+      status: 'available',
+      routeName: 'student-announcements',
     },
   ],
 }

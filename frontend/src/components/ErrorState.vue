@@ -24,7 +24,7 @@ defineProps<{
           <small>在线学习平台</small>
         </span>
       </router-link>
-      <span class="error-header__status">技术奠基 · D1—D3</span>
+      <span class="error-header__status">SPM-8 · M1 功能迭代</span>
     </header>
 
     <main class="error-main">

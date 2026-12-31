@@ -1,24 +1,24 @@
 openapi: 3.0.3
 info:
   title: SPM 在线学习平台 API
-  version: 1.1.0
+  version: 1.3.0
   description: |
-    SPM-8 项目 M1 P0 接口契约 v1，依据《SPM-8 需求确认记录》v1.1 修订稿与《SPM-8 项目启动会纪要暨技术路线决议》v1.3 修订稿编制（两文档均待组会追认；已发布基线为需求确认记录 v1.0、启动会决议 v1.2）。
+    SPM-8 项目接口契约 v1.3.0：在 M1 契约与 M2 / 1.3.2 资源公告契约基础上，新增陈宏宇分工的 M2 / 1.3.2 课程留言板（1.1.6）操作；资源与公告操作依据《SPM-8 需求确认记录》v1.1 修订稿（R04）、启动会 v1.3 修订稿、D4 预览预研的输入建议与项目工程约定编制，两修订稿仍待组会追认；留言板按课程项目 MVP 范围与现有 `CourseAccessService` 权限模型落地。
 
     ## 实现状态（必须与代码一致）
-    - **已实现（21 个）**：认证与账户 4 个（`POST /api/v1/auth/register` 公开学员自助注册、`POST /api/v1/auth/login`、`GET /api/v1/auth/me`、管理员权限探针 `GET /api/v1/auth/admin/access-check`）；1.3.3 在线测验与成绩模块 17 个（题库与组卷 7 个、在线测验与答卷 5 个、教师批改与成绩发布 4 个、学员成绩查询 1 个）。
-      当前运行中的 Swagger 展示上述已注册业务接口；Actuator 健康检查 `GET /actuator/health` 已实现但不属于 `/api/v1` 业务契约层，返回 `{"status":"UP"}`，不套用业务统一响应体。
-    - **M1 待实现（10 个）**：课程与选课 4 个、教师课程内容 6 个，仍带 `x-implementation-status: pending-m1`，所属标签含“M1 待实现”。它们只是冻结的接口契约，**当前不可调用，不应被前端当作已上线接口**。
-    - 本契约不包含期末成绩、加权总评、预警、资源上传、文件转换或在线预览接口；R04 与 M2 能力另行补充版本。
+    - **已实现（52 个）**：M1 的 31 个操作继续保持 implemented（认证与账户 4、课程与选课 4、教师课程内容 6、题库/组卷/测验/批改/成绩 17）；M2 / 1.3.2 资源与公告 18 个操作（资源策略/列表/直接上传/详情/更新/删除/下载 7、分片上传初始化/状态/分片/完成/取消 5、公告列表/创建/详情/编辑/删除/置顶 6）；本次新增 **M2 / 1.3.2 课程留言板 3 个操作**（留言分页列表、发表留言/回复、删除留言）。
+      当前契约全部 52 个操作均已实现（`x-implementation-status: implemented`），运行中的 SpringDoc/Swagger 展示全部已注册业务接口；Actuator 健康检查 `GET /actuator/health` 已实现但不属于 `/api/v1` 业务契约层，返回 `{"status":"UP"}`，不套用业务统一响应体。
+    - **本次 M2 范围仅为黄琦铮分工的 1.3.2 资源/公告（后端与教师端管理）与陈宏宇分工的 1.3.2 留言板（1.1.6，后端与学员端页面）**：学员资源区页面、文件转换/在线预览（1.3.4，王浩天）、公告栏学员前端（1.1.7，朱文清）仍不在本契约新增范围内；留言板不提供独立教师管理页，教师/管理员通过同一删除接口按课程管理权限管理留言。本契约不包含期末成绩、加权总评、预警或任何成绩统计/导出接口。
 
-    ## 角色与数据范围（M1 执行口径，待课程方最终确认）
-    - `ADMIN` 为平台管理员，可管理全部课程及其题库、试卷、测验与成绩，不另设“课程授权给管理员”的配置。
-    - `TEACHER` 仅可管理自己所属教学团队课程下的内容、试卷、测验与成绩；非本课程教师访问本团队不可见资源按 404 处理，不泄露课程内部数据；可见资源上的负责人级操作权限不足按 403（B-05 提案口径，待课程/测试模块评审）。
-    - `STUDENT` 仅可浏览可见课程、选课、作答本人答卷与查询本人已发布的在线小测验成绩。
+    ## 角色与数据范围（M1/M2 执行口径，待课程方最终确认）
+    - `ADMIN` 为平台管理员，可管理全部课程及其资源、公告、题库、试卷、测验与成绩，不另设“课程授权给管理员”的配置。
+    - `TEACHER` 仅可管理自己所属教学团队课程下的内容、资源、公告、试卷、测验与成绩；非本课程教师访问本团队不可见资源按 404 处理，不泄露课程内部数据；可见资源上的负责人级操作权限不足按 403（B-05 已落地，由课程模块 `CourseAccessService` 统一判定）。教学团队成员维护资源/公告使用 `canTeach`；资源或公告本身无单独的负责人级限制。
+    - `STUDENT` 仅可浏览可见课程、选课、读取已选且已发布课程的已发布资源/公告与元数据、下载资源、作答本人答卷与查询本人已发布的在线小测验成绩；不能上传、编辑、删除或置顶。
+    - 课程留言板（M2 / 1.3.2 已实现）：`STUDENT` 仅可查看、发表、回复和删除（仅本人）已选且 `PUBLISHED` 课程下的留言；`TEACHER` 仅可访问自己所属教学团队课程下的留言，其中课程负责人（`LEAD_TEACHER`）可删除本课程任意留言，非负责人教师仅可删除本人留言；`ADMIN` 可查看、发表并删除任意课程留言。作者一律取自登录令牌。非课程可见者访问、发言或删除统一按 404 处理，不泄露课程或留言是否存在；课程可见但非作者且无课程管理权限者删除他人留言返回 403。
     - 学员账号由公开注册接口创建且只能获得 `STUDENT` 角色；教师与管理员账号由初始化数据或管理员运维流程创建，不提供公开自助注册。
 
     ## 统一约定
-    - 除注册、登录与健康检查外，所有接口都要求 `Authorization: Bearer <JWT>`。未登录、过期或无效令牌返回 HTTP 401；已登录但角色入口不符，或在可见资源上权限不足返回 HTTP 403；资源不存在或按数据范围不可见返回 HTTP 404（详见各操作 `x-required-roles` 与说明；B-05 统一口径提案待评审）。
+    - 除注册、登录与健康检查外，所有接口都要求 `Authorization: Bearer <JWT>`。未登录、过期或无效令牌返回 HTTP 401；已登录但角色入口不符，或在可见资源上权限不足返回 HTTP 403；资源不存在或按数据范围不可见返回 HTTP 404（详见各操作 `x-required-roles` 与说明；B-05 统一口径已由课程模块实现）。
     - HTTP 状态码表达错误类别，同时响应体仍为统一结构：`{"code": 0, "message": "success", "data": {...}}`。失败时 `data` 为 `null`、`code` 为非零业务码、`message` 为安全的用户提示，绝不返回堆栈、SQL 或内部异常文本。
     - 列表统一分页：`data = {records, total, page, size}`；`page` 从 1 开始，`size` 默认 10、最大 100。`total` 为满足条件的总记录数。
     - 时间使用 `Asia/Shanghai`（UTC+8）的 ISO 8601 日期时间字符串，例如 `2026-12-17T15:30:00+08:00`。数据库时间列为 `TIMESTAMP`，接口不得传本地时区不清楚的无偏移字符串。
@@ -41,8 +41,8 @@ info:
     | 42201 | 422 | 业务规则校验失败（比例无解、题目/分值不满足约束、试卷或测验不可操作等） |
     | 50001 | 500 | 系统异常（仅返回通用提示，详情只记录在服务端日志） |
 
-    > 除登录失败固定为 `40102` 外，401 通常为 `40101`；详细错误以实际 `code` 为准。M1 待实现接口的扩展错误码在编码实现时必须同步更新本表与后端枚举。
-  x-contract-baseline: M1 P0 v1
+    > 除登录失败固定为 `40102` 外，401 通常为 `40101`；详细错误以实际 `code` 为准。M1/M2 已实现接口统一复用上述通用码，不新增模块专属错误码。资源上传超限/非法容器/文件内容与声明不一致使用 42201；上传会话状态不适合继续操作使用 40901。
+  x-contract-baseline: M1 P0 v1 + M2 1.3.2 resources/announcements + message board
 servers:
   - url: /
     description: 同源 API（本地开发浏览器通过 Vite 将 /api 代理到 http://localhost:8080；在线调试时使用当前后端服务地址）
@@ -51,10 +51,10 @@ security:
 tags:
   - name: 认证与账户（已实现）
     description: 已实现并注册的学员自助注册、登录、当前用户与管理员方法级权限探针。
-  - name: 课程与选课（M1 待实现）
-    description: M1 待实现：课程浏览、选课与我的选课。当前代码未注册这些路径。
-  - name: 教师课程内容（M1 待实现）
-    description: M1 待实现：教师创建/编辑课程、维护章节与教学团队。当前代码未注册这些路径。
+  - name: 课程与选课（M1 已实现）
+    description: 已实现：课程浏览、课程详情、学员选课与我的选课；可见范围由 CourseAccessService 判定。
+  - name: 教师课程内容（M1 已实现）
+    description: 已实现：教师创建/编辑课程、维护 Markdown 章节树与全量替换教学团队；负责人级操作与 ADMIN 全课程范围已落地。
   - name: 题库与组卷（M1 已实现）
     description: 已实现：教师维护题库、按 .xlsx 模板批量导入并逐行校验、按比例约束组卷并固化快照；课程归属按 CourseAccessService 判定。
   - name: 在线测验与答卷（M1 已实现）
@@ -63,6 +63,12 @@ tags:
     description: 已实现：教师批改简答题、发布前改分留痕、确认发布在线小测验成绩。
   - name: 学员成绩查询（M1 已实现）
     description: 已实现：学员只查询本人且已由教师确认发布的小测验成绩；未发布成绩后端不返回。
+  - name: 课程资源与分片上传（M2 已实现）
+    description: 已实现：课程资源元数据、直接上传与下载；分片上传初始化、断点续传、分片校验、合并完成、取消；教师/ADMIN 管理，学员只读已发布资源。
+  - name: 课程公告（M2 已实现）
+    description: 已实现：教师/ADMIN 新建、编辑、发布/撤回、置顶、删除；学员仅可见已选且 PUBLISHED 课程下的 PUBLISHED 公告，置顶优先。
+  - name: 课程留言板（M2 已实现）
+    description: 已实现：课程可见者分页查看留言（主留言内嵌一层回复）、发表主留言或回复、删除留言（作者本人或课程管理者）；未提供多级回复、审批、敏感词、点赞与附件。
 paths:
   /api/v1/auth/register:
     post:
@@ -221,10 +227,10 @@ paths:
     get:
       operationId: listCourses
       tags:
-        - 课程与选课（M1 待实现）
-      x-implementation-status: pending-m1
+        - 课程与选课（M1 已实现）
+      x-implementation-status: implemented
       summary: 分页浏览课程
-      description: M1 待实现。学员只看到已选/可选的已发布课程；教师只看到自己教学团队所属课程；管理员可查看全部。关键字匹配课程标题或课程编码。
+      description: 已实现。学员只看到已选/可选的已发布课程；教师只看到自己教学团队所属课程；管理员可查看全部。关键字匹配课程标题或课程编码。
       x-required-roles: [STUDENT, TEACHER, ADMIN]
       parameters:
         - name: keyword
@@ -252,10 +258,10 @@ paths:
     post:
       operationId: createCourse
       tags:
-        - 教师课程内容（M1 待实现）
-      x-implementation-status: pending-m1
+        - 教师课程内容（M1 已实现）
+      x-implementation-status: implemented
       summary: 创建课程草稿
-      description: M1 待实现。教师或管理员创建 `DRAFT` 状态课程；课程编码全局唯一。创建教师由服务端记为教学团队负责人。
+      description: 已实现。教师或管理员创建 `DRAFT` 状态课程；课程编码全局唯一。创建教师由服务端记为教学团队负责人。
       x-required-roles: [TEACHER, ADMIN]
       requestBody:
         required: true
@@ -286,10 +292,10 @@ paths:
     get:
       operationId: getCourse
       tags:
-        - 课程与选课（M1 待实现）
-      x-implementation-status: pending-m1
+        - 课程与选课（M1 已实现）
+      x-implementation-status: implemented
       summary: 查看课程详情
-      description: M1 待实现。返回课程介绍、章节与教学团队；学员仅能查看已发布且可见的课程，未发布课程按 404 处理。
+      description: 已实现。返回课程介绍、章节与教学团队；学员仅能查看已发布且可见的课程，未发布课程按 404 处理。
       x-required-roles: [STUDENT, TEACHER, ADMIN]
       responses:
         '200':
@@ -307,10 +313,10 @@ paths:
     put:
       operationId: updateCourse
       tags:
-        - 教师课程内容（M1 待实现）
-      x-implementation-status: pending-m1
+        - 教师课程内容（M1 已实现）
+      x-implementation-status: implemented
       summary: 编辑课程基本信息与发布状态
-      description: M1 待实现。仅课程负责人（LEAD_TEACHER）或 ADMIN 可操作；教师不得越权编辑其他教师课程，ADMIN 可管理全部课程。
+      description: 已实现。仅课程负责人（LEAD_TEACHER）或 ADMIN 可操作；教师不得越权编辑其他教师课程，ADMIN 可管理全部课程。
       x-required-roles: [TEACHER, ADMIN]
       requestBody:
         required: true
@@ -345,10 +351,10 @@ paths:
     post:
       operationId: createChapter
       tags:
-        - 教师课程内容（M1 待实现）
-      x-implementation-status: pending-m1
+        - 教师课程内容（M1 已实现）
+      x-implementation-status: implemented
       summary: 新增课程章节
-      description: M1 待实现。`parentId` 为空表示顶层章节；父章节必须属于同一课程且不能形成环。`content` 为 Markdown 源文。
+      description: 已实现。`parentId` 为空表示顶层章节；父章节必须属于同一课程且不能形成环。`content` 为 Markdown 源文。
       x-required-roles: [TEACHER, ADMIN]
       requestBody:
         required: true
@@ -384,10 +390,10 @@ paths:
     put:
       operationId: updateChapter
       tags:
-        - 教师课程内容（M1 待实现）
-      x-implementation-status: pending-m1
+        - 教师课程内容（M1 已实现）
+      x-implementation-status: implemented
       summary: 编辑课程章节
-      description: M1 待实现。全量更新标题、父章节、Markdown 内容、排序与发布状态；不能把章节设为自身后代。
+      description: 已实现。全量更新标题、父章节、Markdown 内容、排序与发布状态；不能把章节设为自身后代。
       x-required-roles: [TEACHER, ADMIN]
       requestBody:
         required: true
@@ -419,10 +425,10 @@ paths:
     delete:
       operationId: deleteChapter
       tags:
-        - 教师课程内容（M1 待实现）
-      x-implementation-status: pending-m1
+        - 教师课程内容（M1 已实现）
+      x-implementation-status: implemented
       summary: 删除课程章节
-      description: M1 待实现。删除章节及其后代子树；若章节已有业务引用或状态不允许则返回 409。
+      description: 已实现。删除章节及其后代子树；为保证已发布内容不静默消失，子树中任一章节为 PUBLISHED 时返回 409，先调整为 DRAFT 后再删除。
       x-required-roles: [TEACHER, ADMIN]
       responses:
         '200':
@@ -447,10 +453,10 @@ paths:
     put:
       operationId: updateTeachingTeam
       tags:
-        - 教师课程内容（M1 待实现）
-      x-implementation-status: pending-m1
+        - 教师课程内容（M1 已实现）
+      x-implementation-status: implemented
       summary: 更新课程教学团队
-      description: M1 待实现。按传入成员列表全量替换教学团队；成员必须是启用的 TEACHER 账号，且至少包含一名 `LEAD_TEACHER`。仅现负责人或 ADMIN 可操作；ADMIN 可管理全部课程。
+      description: 已实现。按传入成员列表全量替换教学团队；成员必须是启用的 TEACHER 账号，且至少包含一名 `LEAD_TEACHER`。仅现负责人或 ADMIN 可操作；ADMIN 可管理全部课程。
       x-required-roles: [TEACHER, ADMIN]
       requestBody:
         required: true
@@ -483,10 +489,10 @@ paths:
     post:
       operationId: createEnrollment
       tags:
-        - 课程与选课（M1 待实现）
-      x-implementation-status: pending-m1
+        - 课程与选课（M1 已实现）
+      x-implementation-status: implemented
       summary: 学员选课
-      description: M1 待实现。仅 STUDENT 可为自己的账号选择已发布课程；同一学员同一课程重复选课返回 409 / 40901。退选课已裁剪，不提供退选接口。
+      description: 已实现。仅 STUDENT 可为自己的账号选择已发布课程；同一学员同一课程重复选课返回 409 / 40901。退选课已裁剪，不提供退选接口。
       x-required-roles: [STUDENT]
       requestBody:
         required: true
@@ -519,10 +525,10 @@ paths:
     get:
       operationId: listMyEnrollments
       tags:
-        - 课程与选课（M1 待实现）
-      x-implementation-status: pending-m1
+        - 课程与选课（M1 已实现）
+      x-implementation-status: implemented
       summary: 查询我的选课
-      description: M1 待实现。仅返回当前登录学员本人的有效选课，按选课时间倒序；不接受通过查询参数指定其他学员。
+      description: 已实现。仅返回当前登录学员本人的有效选课，按选课时间倒序；不接受通过查询参数指定其他学员。
       x-required-roles: [STUDENT]
       parameters:
         - $ref: '#/components/parameters/PageParam'
@@ -1263,6 +1269,673 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/v1/resources/policy:
+    get:
+      operationId: getResourcePolicy
+      tags:
+        - 课程资源与分片上传（M2 已实现）
+      x-implementation-status: implemented
+      summary: 查看资源上传策略
+      description: 已实现。任何已登录角色可读。返回允许扩展名、单文件字节上限与服务端统一分片字节大小；Q-01 教师回填前，`.docx`、`.pptx`、`.md` 为工程默认白名单，旧 `.doc`/`.ppt` 未擅自纳入。
+      x-required-roles: [STUDENT, TEACHER, ADMIN]
+      responses:
+        '200':
+          description: 当前资源上传策略
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourcePolicyApiResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/resources:
+    get:
+      operationId: listResources
+      tags:
+        - 课程资源与分片上传（M2 已实现）
+      x-implementation-status: implemented
+      summary: 分页查询课程资源
+      description: 已实现。必须指定课程。教师/ADMIN 查看课程全部状态并可传 status 过滤；学员只返回 PUBLISHED，传 status 也不会看到草稿/归档。按更新时间倒序。
+      x-required-roles: [STUDENT, TEACHER, ADMIN]
+      parameters:
+        - name: courseId
+          in: query
+          required: true
+          description: 课程主键
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: keyword
+          in: query
+          required: false
+          description: 匹配资源标题或原始文件名，忽略首尾空白
+          schema:
+            type: string
+            maxLength: 100
+        - name: status
+          in: query
+          required: false
+          description: 资源状态；仅教师/ADMIN 可按状态过滤，学员始终只返回 PUBLISHED
+          schema:
+            $ref: '#/components/schemas/ResourceStatus'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+      responses:
+        '200':
+          description: 资源分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourcePageApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createResource
+      tags:
+        - 课程资源与分片上传（M2 已实现）
+      x-implementation-status: implemented
+      summary: 直接上传课程资源
+      description: 已实现。普通小文件 multipart 直传；只允许课程教学团队成员或 ADMIN。上传成功创建 DRAFT 资源，需通过 PUT 更新为 PUBLISHED 后学员才可见。零字节、扩展名不符、伪装/损坏的 OOXML、超限文件或非 UTF-8 Markdown 返回 422 / 42201，不写入元数据。
+      x-required-roles: [TEACHER, ADMIN]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [courseId, title, file]
+              properties:
+                courseId:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                description:
+                  type: string
+                  maxLength: 2000
+                  nullable: true
+                file:
+                  type: string
+                  format: binary
+                  description: 原文件；白名单 .docx/.pptx/.md，默认不超过 50 MiB
+      responses:
+        '201':
+          description: 资源已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/resources/{resourceId}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceIdPath'
+    get:
+      operationId: getResource
+      tags:
+        - 课程资源与分片上传（M2 已实现）
+      x-implementation-status: implemented
+      summary: 查看课程资源详情
+      description: 已实现。教学团队成员/ADMIN 可看全部状态；学员仅在已选且课程 PUBLISHED 时看到 PUBLISHED 资源，其它一律 404。
+      x-required-roles: [STUDENT, TEACHER, ADMIN]
+      responses:
+        '200':
+          description: 资源详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceApiResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: updateResource
+      tags:
+        - 课程资源与分片上传（M2 已实现）
+      x-implementation-status: implemented
+      summary: 编辑资源元数据与发布状态
+      description: 已实现。全量更新标题、描述和 DRAFT/PUBLISHED/ARCHIVED 状态；只允许本课程教学团队成员或 ADMIN。文件名、内容、大小和 SHA-256 由服务端存储，不从请求体修改。
+      x-required-roles: [TEACHER, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResourceUpdateRequest'
+      responses:
+        '200':
+          description: 更新后的资源
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: deleteResource
+      tags:
+        - 课程资源与分片上传（M2 已实现）
+      x-implementation-status: implemented
+      summary: 删除课程资源
+      description: 已实现。只允许本课程教学团队成员或 ADMIN，删除元数据并在没有其它资源引用同一存储 blob 时清理文件本体；不保留可访问的历史链接。
+      x-required-roles: [TEACHER, ADMIN]
+      responses:
+        '200':
+          description: 资源已删除
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceDeleteApiResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/resources/{resourceId}/download:
+    parameters:
+      - $ref: '#/components/parameters/ResourceIdPath'
+    get:
+      operationId: downloadResource
+      tags:
+        - 课程资源与分片上传（M2 已实现）
+      x-implementation-status: implemented
+      summary: 下载课程资源原文件
+      description: 已实现。必须先通过 JWT 与资源可见性校验，成功直接返回受控二进制流并带 Content-Disposition attachment；学员只在 PUBLISHED 资源可见时能下载。物理存储路径、H2 文件与密钥永不进入响应。
+      x-required-roles: [STUDENT, TEACHER, ADMIN]
+      responses:
+        '200':
+          description: 原文件二进制流（Content-Type 取服务端校验后的 MIME，Content-Disposition 为 attachment）
+          headers:
+            Content-Disposition:
+              description: 安全编码的原始下载文件名
+              schema:
+                type: string
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/resource-uploads:
+    post:
+      operationId: initResourceUpload
+      tags:
+        - 课程资源与分片上传（M2 已实现）
+      x-implementation-status: implemented
+      summary: 初始化分片上传、续传或秒传
+      description: |
+        已实现。提交服务端可核验的文件名、大小与 SHA-256；仅课程教学团队成员或 ADMIN 可调用。
+        同一上传人再次以相同课程/文件名/大小/SHA-256 与分片配置初始化时复用未完成会话，`uploadedParts` 返回已有分片，前端只补缺失分片；若相同 SHA-256/大小/扩展名已有可用 blob，则直接创建新 DRAFT 资源并返回 COMPLETED（秒传）。
+        `chunkSize` 由服务端决定，默认 5 MiB；单文件默认上限 50 MiB，允许扩展名默认 `.docx/.pptx/.md`。
+      x-required-roles: [TEACHER, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResourceUploadInitRequest'
+      responses:
+        '200':
+          description: 上传会话（UPLOADING 或秒传 COMPLETED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceUploadApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/resource-uploads/{uploadId}:
+    parameters:
+      - $ref: '#/components/parameters/UploadIdPath'
+    get:
+      operationId: getResourceUpload
+      tags:
+        - 课程资源与分片上传（M2 已实现）
+      x-implementation-status: implemented
+      summary: 查询分片上传状态与已有分片
+      description: 已实现。上传人或 ADMIN 可读；返回服务端当前确认有效的 uploadedParts、uploadedBytes、chunkSize、totalParts 与状态，供断点续传。
+      x-required-roles: [TEACHER, ADMIN]
+      responses:
+        '200':
+          description: 上传会话状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceUploadApiResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: cancelResourceUpload
+      tags:
+        - 课程资源与分片上传（M2 已实现）
+      x-implementation-status: implemented
+      summary: 取消未完成的分片上传
+      description: 已实现。上传人或 ADMIN 可取消 UPLOADING 会话并清理分片文件；取消后从 CANCELLED 再取消幂等返回。已完成会话返回 409 / 40901。
+      x-required-roles: [TEACHER, ADMIN]
+      responses:
+        '200':
+          description: 已取消的上传会话
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceUploadApiResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/resource-uploads/{uploadId}/parts/{partNumber}:
+    parameters:
+      - $ref: '#/components/parameters/UploadIdPath'
+      - $ref: '#/components/parameters/PartNumberPath'
+    put:
+      operationId: uploadResourcePart
+      tags:
+        - 课程资源与分片上传（M2 已实现）
+      x-implementation-status: implemented
+      summary: 上传一个分片
+      description: 已实现。上传人或 ADMIN，且会话必须 UPLOADING。分片大小由服务端按 chunkSize 与最后一片余数校验，重复上传同一编号覆盖旧分片（幂等重试）；成功后返回最新 uploadedParts。最终合并还会再次校验整体大小与 SHA-256。
+      x-required-roles: [TEACHER, ADMIN]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: 当前分片的原始字节
+      responses:
+        '200':
+          description: 分片已接收，返回最新上传会话
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceUploadApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/resource-uploads/{uploadId}/complete:
+    parameters:
+      - $ref: '#/components/parameters/UploadIdPath'
+    post:
+      operationId: completeResourceUpload
+      tags:
+        - 课程资源与分片上传（M2 已实现）
+      x-implementation-status: implemented
+      summary: 合并分片并完成上传
+      description: 已实现。上传人或 ADMIN，且会话 UPLOADING。必须 1..totalParts 全部分片齐全；按序合并后校验总大小、整体 SHA-256、扩展名/内容容器与解压体积，全部通过才写入 blob 并创建 DRAFT 资源。重复 complete 为幂等返回。缺片、哈希不一致、容器非法或超限返回 422 / 42201 且不创建残缺资源。
+      x-required-roles: [TEACHER, ADMIN]
+      responses:
+        '200':
+          description: 上传已完成（或幂等返回已完成结果）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceUploadApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/announcements:
+    get:
+      operationId: listAnnouncements
+      tags:
+        - 课程公告（M2 已实现）
+      x-implementation-status: implemented
+      summary: 分页查询课程公告
+      description: 已实现。教师/ADMIN 见课程全部状态，可选 status 过滤；学员只返回 PUBLISHED 且不能借 status 看草稿/归档。按 pinned DESC，再按 publish/更新时间倒序，同值按 id 倒序。
+      x-required-roles: [STUDENT, TEACHER, ADMIN]
+      parameters:
+        - name: courseId
+          in: query
+          required: true
+          description: 课程主键
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: status
+          in: query
+          required: false
+          description: 公告状态；教师/ADMIN 可用，学员只返回 PUBLISHED
+          schema:
+            $ref: '#/components/schemas/AnnouncementStatus'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+      responses:
+        '200':
+          description: 公告分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnnouncementPageApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createAnnouncement
+      tags:
+        - 课程公告（M2 已实现）
+      x-implementation-status: implemented
+      summary: 新建课程公告
+      description: 已实现。只允许课程教学团队成员或 ADMIN。status 可省略，默认 DRAFT；若直接 PUBLISHED 则服务端写 publishedAt；pinned 默认 false。标题 1–200 字符、内容去首尾空白后 1–20000 字符（Markdown/纯文本源文）。
+      x-required-roles: [TEACHER, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnnouncementCreateRequest'
+      responses:
+        '201':
+          description: 公告已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnnouncementApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/announcements/{announcementId}:
+    parameters:
+      - $ref: '#/components/parameters/AnnouncementIdPath'
+    get:
+      operationId: getAnnouncement
+      tags:
+        - 课程公告（M2 已实现）
+      x-implementation-status: implemented
+      summary: 查看课程公告详情
+      description: 已实现。教师/ADMIN 可看全部状态；学员仅可见已选且 PUBLISHED 课程下的 PUBLISHED 公告，其它 404。
+      x-required-roles: [STUDENT, TEACHER, ADMIN]
+      responses:
+        '200':
+          description: 公告详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnnouncementApiResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: updateAnnouncement
+      tags:
+        - 课程公告（M2 已实现）
+      x-implementation-status: implemented
+      summary: 编辑课程公告内容与发布状态
+      description: 已实现。全量更新标题、内容、DRAFT/PUBLISHED/ARCHIVED 状态和 pinned；只允许本课程教学团队成员或 ADMIN。首次（或撤回后再次）变为 PUBLISHED 时写 publishedAt；保留 PUBLISHED 不刷新原发布时间；非 PUBLISHED 时 publishedAt 清空。
+      x-required-roles: [TEACHER, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnnouncementUpdateRequest'
+      responses:
+        '200':
+          description: 更新后的公告
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnnouncementApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: deleteAnnouncement
+      tags:
+        - 课程公告（M2 已实现）
+      x-implementation-status: implemented
+      summary: 删除课程公告
+      description: 已实现。只允许本课程教学团队成员或 ADMIN；元数据物理删除，不留可访问链接。
+      x-required-roles: [TEACHER, ADMIN]
+      responses:
+        '200':
+          description: 公告已删除
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnnouncementDeleteApiResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/announcements/{announcementId}/pin:
+    parameters:
+      - $ref: '#/components/parameters/AnnouncementIdPath'
+    patch:
+      operationId: pinAnnouncement
+      tags:
+        - 课程公告（M2 已实现）
+      x-implementation-status: implemented
+      summary: 置顶或取消置顶课程公告
+      description: 已实现。只允许本课程教学团队成员或 ADMIN。只改 pinned 与 updatedAt/By，不改发布状态和 publishedAt；pinned=true 的草稿仍不会对学员显示，发布后才在列表顶部。
+      x-required-roles: [TEACHER, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnnouncementPinRequest'
+      responses:
+        '200':
+          description: 置顶状态更新后的公告
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnnouncementApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/messages:
+    get:
+      operationId: listMessages
+      tags:
+        - 课程留言板（M2 已实现）
+      x-implementation-status: implemented
+      summary: 分页查询课程留言
+      description: 已实现。返回指定课程的主留言分页，每条主留言内嵌其全部回复（replies，按发表时间升序、同时间按 id 升序）；主留言按发表时间倒序、同时间按 id 倒序。分页 total 只统计主留言数量。仅课程可见者（ADMIN、本课程教学团队、已选且 PUBLISHED 课程的学员）可查看，其他已登录用户统一返回 404 / 40401，不泄露课程或留言是否存在；DRAFT 课程对学员不可见。page/size 越界或 courseId 缺失/非正整数返回 400。
+      x-required-roles: [STUDENT, TEACHER, ADMIN]
+      parameters:
+        - name: courseId
+          in: query
+          required: true
+          description: 课程主键
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+      responses:
+        '200':
+          description: 留言分页列表（主留言内嵌回复）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagePageApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createMessage
+      tags:
+        - 课程留言板（M2 已实现）
+      x-implementation-status: implemented
+      summary: 发表课程留言或回复留言
+      description: 已实现。作者一律取自登录令牌（请求中的 authorId 等未声明字段忽略）。parentId 为空时发表主留言；非空时回复同课程的一条主留言，仅支持一层回复（回复本身不能作为 parentId）。父留言不存在、属于其他课程或父留言本身是回复时返回 400 / 40001。内容去首尾空白后须为 1–1000 字符。仅课程可见者可发言，其他已登录用户返回 404 / 40401；DRAFT 课程对学员不可见也不可发言。
+      x-required-roles: [STUDENT, TEACHER, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageCreateRequest'
+      responses:
+        '201':
+          description: 留言或回复已发表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/messages/{messageId}:
+    parameters:
+      - $ref: '#/components/parameters/MessageIdPath'
+    delete:
+      operationId: deleteMessage
+      tags:
+        - 课程留言板（M2 已实现）
+      x-implementation-status: implemented
+      summary: 删除课程留言
+      description: 已实现。留言作者本人可删除自己的留言；ADMIN 或本课程负责人（LEAD_TEACHER，按 CourseAccessService 的 canManageCourse 判定）可删除本课程任意留言；其他课程可见但无权限者删除他人留言返回 403 / 40301。物理删除主留言时同课程回复一并级联删除。留言不存在或课程不可见返回 404 / 40401，不泄露留言是否存在；messageId 非正整数或类型错误返回 400。
+      x-required-roles: [STUDENT, TEACHER, ADMIN]
+      responses:
+        '200':
+          description: 留言已删除
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageDeleteApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1351,6 +2024,51 @@ components:
       in: path
       required: true
       description: 答卷内某一题的作答记录主键
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    ResourceIdPath:
+      name: resourceId
+      in: path
+      required: true
+      description: 课程资源主键
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    UploadIdPath:
+      name: uploadId
+      in: path
+      required: true
+      description: 分片上传会话主键
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    PartNumberPath:
+      name: partNumber
+      in: path
+      required: true
+      description: 分片编号，从 1 开始，不超过 totalParts
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+    AnnouncementIdPath:
+      name: announcementId
+      in: path
+      required: true
+      description: 课程公告主键
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    MessageIdPath:
+      name: messageId
+      in: path
+      required: true
+      description: 课程留言主键
       schema:
         type: integer
         format: int64
@@ -3480,3 +4198,547 @@ components:
           properties:
             data:
               $ref: '#/components/schemas/GradePageData'
+    ResourceStatus:
+      type: string
+      description: 课程资源状态；只有 PUBLISHED 对学员可见
+      enum: [DRAFT, PUBLISHED, ARCHIVED]
+      example: DRAFT
+    ResourceData:
+      type: object
+      required: [id, courseId, title, fileName, extension, mimeType, fileSize, sha256, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 21
+        courseId:
+          type: integer
+          format: int64
+          example: 10
+        title:
+          type: string
+          maxLength: 200
+          example: 范围管理讲义
+        description:
+          type: string
+          nullable: true
+          maxLength: 2000
+          example: 第一章课程阅读资料
+        fileName:
+          type: string
+          maxLength: 255
+          description: 服务端清理后的原始文件名（去路径与控制字符，仅用于展示/下载名）
+          example: 范围管理讲义.docx
+        extension:
+          type: string
+          enum: [.docx, .pptx, .md]
+          example: .docx
+        mimeType:
+          type: string
+          description: 服务端按扩展名决定的 MIME，不信任客户端 Content-Type
+          example: application/vnd.openxmlformats-officedocument.wordprocessingml.document
+        fileSize:
+          type: integer
+          format: int64
+          minimum: 1
+          description: 文件字节数
+          example: 84213
+        sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: 文件整体 SHA-256（小写十六进制），预览缓存可使用 resourceId + 此哈希
+          example: 2f5d6fd2d6b2a0e7d53f4ae4f6a6227bb5ab6692e6c69fb9adf6f94e69d9e1b2
+        status:
+          $ref: '#/components/schemas/ResourceStatus'
+        createdBy:
+          type: integer
+          format: int64
+          nullable: true
+          example: 2
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-27T18:30:00+08:00'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-12-27T18:35:00+08:00'
+    ResourceUpdateRequest:
+      type: object
+      required: [title, description, status]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: 范围管理讲义（修订）
+        description:
+          type: string
+          nullable: true
+          maxLength: 2000
+          example: 更新后的资源描述
+        status:
+          $ref: '#/components/schemas/ResourceStatus'
+    ResourceDeleteData:
+      type: object
+      required: [resourceId, deleted]
+      properties:
+        resourceId:
+          type: integer
+          format: int64
+          example: 21
+        deleted:
+          type: boolean
+          example: true
+    ResourcePolicyData:
+      type: object
+      required: [allowedExtensions, maxFileSizeBytes, chunkSizeBytes]
+      properties:
+        allowedExtensions:
+          type: array
+          items:
+            type: string
+          example: [.docx, .pptx, .md]
+          description: 工程默认白名单（Q-01 确认后可调整配置）
+        maxFileSizeBytes:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 52428800
+        chunkSizeBytes:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 5242880
+    ResourcePageData:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [records]
+          properties:
+            records:
+              type: array
+              items:
+                $ref: '#/components/schemas/ResourceData'
+    ResourceUploadInitRequest:
+      type: object
+      required: [courseId, title, fileName, fileSize, sha256]
+      properties:
+        courseId:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 10
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: 范围管理讲义
+        description:
+          type: string
+          nullable: true
+          maxLength: 2000
+          example: 第一章课程阅读资料
+        fileName:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: 客户端原始文件名；服务端将清理路径/控制字符并按扩展名校验
+          example: 范围管理讲义.docx
+        fileSize:
+          type: integer
+          format: int64
+          minimum: 1
+          description: 原文件字节数；与合并后的实际大小与上限校验
+          example: 84213
+        sha256:
+          type: string
+          pattern: '^[0-9a-fA-F]{64}$'
+          description: 客户端预计算的文件整体 SHA-256；服务端在 complete 时重新计算
+          example: 2f5d6fd2d6b2a0e7d53f4ae4f6a6227bb5ab6692e6c69fb9adf6f94e69d9e1b2
+    ResourceUploadStatus:
+      type: string
+      description: 分片上传会话状态；UPLOADING 可续传/上传，COMPLETED 幂等，CANCELLED 终态
+      enum: [UPLOADING, COMPLETED, CANCELLED]
+      example: UPLOADING
+    ResourceUploadData:
+      type: object
+      required: [uploadId, courseId, title, fileName, extension, fileSize, sha256, status, chunkSize, totalParts, uploadedParts, uploadedBytes, createdAt, updatedAt]
+      properties:
+        uploadId:
+          type: integer
+          format: int64
+          example: 31
+        courseId:
+          type: integer
+          format: int64
+          example: 10
+        title:
+          type: string
+          example: 范围管理讲义
+        description:
+          type: string
+          nullable: true
+          example: 第一章课程阅读资料
+        fileName:
+          type: string
+          example: 范围管理讲义.docx
+        extension:
+          type: string
+          enum: [.docx, .pptx, .md]
+          example: .docx
+        fileSize:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 84213
+        sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          example: 2f5d6fd2d6b2a0e7d53f4ae4f6a6227bb5ab6692e6c69fb9adf6f94e69d9e1b2
+        status:
+          $ref: '#/components/schemas/ResourceUploadStatus'
+        chunkSize:
+          type: integer
+          format: int64
+          minimum: 1
+          description: 服务端分配的分片大小（字节）
+          example: 5242880
+        totalParts:
+          type: integer
+          format: int32
+          minimum: 1
+          example: 17
+        uploadedParts:
+          type: array
+          uniqueItems: true
+          description: 服务端当前确认有效的已上传分片编号（升序）；只补传缺失编号即可续传
+          items:
+            type: integer
+            format: int32
+            minimum: 1
+          example: [1, 2, 3]
+        uploadedBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 当前有效分片的大小合计（COMPLETED 清理分片后为 0，以 status 为完成判据）
+          example: 15728640
+        resourceId:
+          type: integer
+          format: int64
+          nullable: true
+          description: COMPLETED 时创建的 DRAFT 资源主键；UPLOADING 时为 null
+          example: 21
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-27T18:30:00+08:00'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-12-27T18:32:00+08:00'
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: '2026-12-27T18:35:00+08:00'
+    AnnouncementStatus:
+      type: string
+      description: 课程公告状态；只有 PUBLISHED 对学员可见；pinned 只影响排序
+      enum: [DRAFT, PUBLISHED, ARCHIVED]
+      example: PUBLISHED
+    AnnouncementData:
+      type: object
+      required: [id, courseId, title, content, status, pinned, publishedAt, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 41
+        courseId:
+          type: integer
+          format: int64
+          example: 10
+        title:
+          type: string
+          maxLength: 200
+          example: 本周课程安排
+        content:
+          type: string
+          maxLength: 20000
+          description: 公告正文源文（去首尾空白后 1–20000 字符）
+          example: 本周五晚进行在线小测，请同学们提前复习。
+        status:
+          $ref: '#/components/schemas/AnnouncementStatus'
+        pinned:
+          type: boolean
+          description: 是否置顶；仅影响列表排序，不绕过 PUBLISHED 发布门槛
+          example: true
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 首次发布（或撤回后再次发布）时间；非 PUBLISHED 必为 null
+          example: '2026-12-27T18:40:00+08:00'
+        createdBy:
+          type: integer
+          format: int64
+          nullable: true
+          example: 2
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-27T18:40:00+08:00'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-12-27T18:40:00+08:00'
+    AnnouncementCreateRequest:
+      type: object
+      required: [courseId, title, content]
+      properties:
+        courseId:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 10
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: 本周课程安排
+        content:
+          type: string
+          minLength: 1
+          maxLength: 20000
+          example: 本周五晚进行在线小测，请同学们提前复习。
+        status:
+          $ref: '#/components/schemas/AnnouncementStatus'
+          description: 可省略，默认 DRAFT；PUBLISHED 时服务端写 publishedAt
+        pinned:
+          type: boolean
+          description: 可省略，默认 false
+          example: false
+    AnnouncementUpdateRequest:
+      type: object
+      required: [title, content, status, pinned]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: 本周课程安排（更新）
+        content:
+          type: string
+          minLength: 1
+          maxLength: 20000
+          example: 更新后的公告正文
+        status:
+          $ref: '#/components/schemas/AnnouncementStatus'
+        pinned:
+          type: boolean
+          example: true
+    AnnouncementPinRequest:
+      type: object
+      required: [pinned]
+      properties:
+        pinned:
+          type: boolean
+          example: true
+    AnnouncementDeleteData:
+      type: object
+      required: [announcementId, deleted]
+      properties:
+        announcementId:
+          type: integer
+          format: int64
+          example: 41
+        deleted:
+          type: boolean
+          example: true
+    AnnouncementPageData:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [records]
+          properties:
+            records:
+              type: array
+              items:
+                $ref: '#/components/schemas/AnnouncementData'
+    ResourceApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/ResourceData'
+    ResourcePageApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/ResourcePageData'
+    ResourceDeleteApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/ResourceDeleteData'
+    ResourcePolicyApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/ResourcePolicyData'
+    ResourceUploadApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/ResourceUploadData'
+    AnnouncementApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/AnnouncementData'
+    AnnouncementPageApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/AnnouncementPageData'
+    AnnouncementDeleteApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/AnnouncementDeleteData'
+    MessageData:
+      type: object
+      description: 课程留言；顶层项为主留言，replies 为其回复（按发表时间升序）；回复项的 replies 恒为空数组
+      required: [id, courseId, authorId, authorDisplayName, content, parentId, createdAt, replies]
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 101
+        courseId:
+          type: integer
+          format: int64
+          example: 10
+        authorId:
+          type: integer
+          format: int64
+          description: 作者用户主键，取自登录令牌，不接受前端传入
+          example: 3
+        authorDisplayName:
+          type: string
+          description: 作者显示名（取自账号资料；空白时回退为用户名）
+          example: 张同学
+        content:
+          type: string
+          maxLength: 1000
+          description: 留言正文（去首尾空白后 1–1000 字符）
+          example: 老师，第三章的例题可以在哪里下载？
+        parentId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 被回复的主留言主键；主留言为 null
+          example: null
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-28T10:15:00+08:00'
+        replies:
+          type: array
+          description: 回复列表；主留言按发表时间升序内嵌全部回复，回复项恒为空数组
+          items:
+            $ref: '#/components/schemas/MessageData'
+    MessageCreateRequest:
+      type: object
+      description: 发表留言或回复；authorId、authorDisplayName、createdAt 等未声明字段一律忽略
+      required: [courseId, content]
+      properties:
+        courseId:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 10
+        parentId:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+          description: 可选；非空时回复同课程的一条主留言，仅支持一层回复
+          example: null
+        content:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: 留言正文；去首尾空白后 1–1000 字符
+          example: 老师，第三章的例题可以在哪里下载？
+    MessageDeleteData:
+      type: object
+      required: [messageId, deleted]
+      properties:
+        messageId:
+          type: integer
+          format: int64
+          example: 101
+        deleted:
+          type: boolean
+          example: true
+    MessagePageData:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [records]
+          properties:
+            records:
+              type: array
+              description: 主留言列表（每条内嵌 replies）；total 只统计主留言数量
+              items:
+                $ref: '#/components/schemas/MessageData'
+    MessageApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/MessageData'
+    MessagePageApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/MessagePageData'
+    MessageDeleteApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/MessageDeleteData'

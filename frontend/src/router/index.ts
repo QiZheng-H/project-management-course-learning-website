@@ -32,7 +32,8 @@ router.beforeEach(async (to) => {
     }
   }
 
-  if (to.name === 'login' && auth.token) {
+  // 已登录用户访问登录/注册等访客页面时，直接回到对应角色的工作台。
+  if ((to.name === 'login' || to.name === 'register') && auth.token) {
     if (!auth.initialized) {
       try {
         await auth.fetchCurrentUser()

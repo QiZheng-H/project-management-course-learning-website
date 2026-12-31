@@ -1,13 +1,28 @@
 <script setup lang="ts">
+import { computed, type Component } from 'vue'
 import { ArrowLeft, Reading, Tickets } from '@element-plus/icons-vue'
 
-defineProps<{
+const props = withDefaults(defineProps<{
   roleLabel: string
   title: string
   subtitle: string
   backTo: string
   active?: 'exam' | 'grade'
-}>()
+  eyebrow?: string
+  icon?: Component
+  backLabel?: string
+}>(), {
+  eyebrow: 'SPM · 在线小测验',
+})
+
+const headingIcon = computed<Component>(() => {
+  if (props.icon) {
+    return props.icon
+  }
+  return props.active === 'grade' ? Tickets : Reading
+})
+
+const backText = computed(() => props.backLabel ?? `返回${props.roleLabel}工作台`)
 </script>
 
 <template>
@@ -27,11 +42,11 @@ defineProps<{
           class="exam-nav__back"
         >
           <el-icon><ArrowLeft /></el-icon>
-          返回{{ roleLabel }}工作台
+          {{ backText }}
         </router-link>
         <router-link v-else :to="backTo" class="exam-nav__back">
           <el-icon><ArrowLeft /></el-icon>
-          返回{{ roleLabel }}工作台
+          {{ backText }}
         </router-link>
         <span class="exam-nav__role">{{ roleLabel }}端</span>
       </div>
@@ -40,15 +55,12 @@ defineProps<{
     <main class="exam-main">
       <section class="exam-heading">
         <div>
-          <p>SPM · 在线小测验</p>
+          <p>{{ eyebrow }}</p>
           <h1>{{ title }}</h1>
           <span>{{ subtitle }}</span>
         </div>
         <div class="exam-heading__icon">
-          <el-icon :size="28">
-            <Tickets v-if="active === 'grade'" />
-            <Reading v-else />
-          </el-icon>
+          <el-icon :size="28"><component :is="headingIcon" /></el-icon>
         </div>
       </section>
       <slot />

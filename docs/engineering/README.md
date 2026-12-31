@@ -14,16 +14,16 @@
 |:---|:---|:---|:---|
 | 公共底座 | 王浩天 | `backend/src/main/java/com/spm/SpmApplication.java`、`config/`、`common/`、`application*.yml`、`db/migration/`、根 `pom.xml` | 其他成员提 PR/issue，不并行直接改公共文件 |
 | 用户与权限 1.3.1 | 王浩天 | `auth/`、`user/`、`sys_user*` 表 | 注册已落地，其余用户管理按 M1 任务排期 |
-| 课程与资源 1.3.2 | 黄琦铮 | `course/`、`resource/`、`course*` 表 | 对外提供 `CourseAccessService`（见下文） |
+| 课程与资源 1.3.2 | 黄琦铮 | `course/`、`resource/`、`course*` 表 | 对外提供 `CourseAccessService` 与课程/章节/团队/选课 M1 接口、资源/分片上传/公告 M2 接口（见下文与[资源公告设计](resource-announcement-design.md)） |
 | 测试与成绩 1.3.3 | 朱家琦 | `exam/`、`grade/`、`question*`、`paper*`、`exam*`、`attempt*`、`grade*` 表 | 只调用课程模块 Service 判断归属 |
 | 文件转换与预览 1.3.4 | 王浩天 | `preview/`（M2） | 不进入 M1 契约和表结构 |
 | 前端外壳与角色路由 | 建议王浩天（组会指定） | `frontend/src/layouts/WorkbenchLayout.vue`、`frontend/src/router/index.ts`、`frontend/src/router/modules/types.ts`、`frontend/src/router/modules/index.ts`、`frontend/src/config/menu.ts` | 各角色/业务域只改自己的模块文件，不改外壳 |
 
 ## 2. 表归属与迁移规则
 
-- **表归属（只写自己的表）**：1.3.1：`sys_user`、`sys_role`、`sys_user_role`；1.3.2：`course`、`course_chapter`、`course_teaching_team`、`course_enrollment`；1.3.3：`question_import_batch`、`question_import_error`、`question`、`question_option`、`paper`、`paper_ratio_rule`、`paper_question`、`exam`、`exam_attempt`、`attempt_answer`、`grade`、`grading_audit_log`。**模块只写自己的表，跨模块只读走 Service 接口，不直接写对方表、不跨模块 JOIN 后回写。**
-- **迁移已执行不可改**：`backend/src/main/resources/db/migration/V1__init.sql`（19 张业务表与角色字典）、`backend/src/main/resources/db/dev/V2__dev_seed.sql`（dev/test 演示账号）和 `backend/src/main/resources/db/dev/V3__exam_demo_seed.sql`（dev/test 演示课程、题库、试卷与测验）已执行，不得修改。
-- **新迁移从 V4 起**：由王浩天统一分配版本号（`V4__<desc>.sql`、`V5__...`），同一 PR 只用未分配的号；不得两个人同时认领同一版本。数据库仍为 H2 2.x 文件/内存模式，不引入 MySQL/Redis/消息队列。
+- **表归属（只写自己的表）**：1.3.1：`sys_user`、`sys_role`、`sys_user_role`；1.3.2：`course`、`course_chapter`、`course_teaching_team`、`course_enrollment`、`resource`、`resource_upload_session`、`resource_upload_part`、`announcement`；1.3.3：`question_import_batch`、`question_import_error`、`question`、`question_option`、`paper`、`paper_ratio_rule`、`paper_question`、`exam`、`exam_attempt`、`attempt_answer`、`grade`、`grading_audit_log`。**模块只写自己的表，跨模块只读走 Service 接口，不直接写对方表、不跨模块 JOIN 后回写。**
+- **迁移已执行不可改**：`backend/src/main/resources/db/migration/V1__init.sql`（19 张 M1 业务表与角色字典）、`backend/src/main/resources/db/dev/V2__dev_seed.sql`（dev/test 演示账号）、`backend/src/main/resources/db/dev/V3__exam_demo_seed.sql`（dev/test 演示课程/题库/试卷/测验）与 `backend/src/main/resources/db/migration/V4__resources_and_announcements.sql`（M2 资源/分片/公告 4 表）已执行，不得修改。
+- **新迁移从 V6 起**：V4 已由 1.3.2 M2 资源/公告使用，V5 已由 1.3.2 留言板（1.1.6）使用；后续版本由王浩天统一分配（`V6__<desc>.sql`、`V7__...`），同一 PR 只用未分配的号；不得两个人同时认领同一版本。数据库仍为 H2 2.x 文件/内存模式，不引入 MySQL/Redis/消息队列。
 - **测试锁死解除**：`DatabaseConstraintIntegrationTest` 改为包含基线表并断言不出现期末/预警/加权表；`ProductionMigrationIsolationTest` 改为断言生产位置只迁移共享脚本、保留基线表且 `sys_user=0`、角色字典为 3；`InfrastructureIntegrationTest` 改为运行时 OpenAPI 已实现路径与契约 `x-implementation-status: implemented` 对齐，并用 `@Hidden` 排除测试支持接口。以后新增接口/迁移无需改这三处旧断言。
 
 ## 3. 错误码、响应与审计
@@ -36,7 +36,7 @@
 
 - 每人本地用 `SPM_DB_PATH` 指定自己的 H2 文件（相对仓库根解析），**不能多人共用 `data/spm.mv.db`**；同一文件只能被一个后端进程打开。
 - 自动化测试固定用独立内存库 `jdbc:h2:mem:spm_test`（`application-test.yml`），不写开发库。
-- **样例数据**：现有 dev/test 种子含 3 个演示账号（V2）与 1 门演示课程、题库、试卷、在线测验（V3）。后续演示用样例以“新增 dev 迁移（V4+，仅 `db/dev`）或测试夹具”为准，不改 V2/V3；前端只展示真实接口数据，不用假数据；联调 mock 统一从 OpenAPI 契约生成（如 Prism/mock server），不各写一份。
+- **样例数据**：现有 dev/test 种子含 3 个演示账号（V2）与 1 门演示课程、题库、试卷、在线测验（V3）；V4 只建资源/公告结构，不含演示资源/公告。后续演示用样例以“新增 dev 迁移（V5+，仅 `db/dev`）或测试夹具”为准，不改 V2/V3/V4；前端只展示真实接口数据，不用假数据；联调 mock 统一从 OpenAPI 契约生成（如 Prism/mock server），不各写一份。
 
 ## 5. 前端模块化约定
 
@@ -44,11 +44,13 @@
 - **路由命名与权限**：`name` 用 kebab-case（如 `student-courses`、`teacher-question-bank`）；受保护路由必须带 `meta: { requiresAuth: true, roles: ['STUDENT'|'TEACHER'|'ADMIN'], title: '...' }`；`meta.roles` 是前端显示/导航限制，不是后端授权替代。后端仍以 URL 权限 + 方法级 `@PreAuthorize` + 资源归属校验为准。
 - **菜单挂载**：菜单随角色模块导出，`config/menu.ts` 只按 `order` 返回；`WorkbenchLayout.vue` 不维护业务菜单。`status: 'available'` 的菜单才渲染 `router-link`，`pending-m1` 只展示“待实现”且不可点击、不注册路由、不渲染假页面。新增菜单必须同步 `available`/`routeName` 与实际路由，否则视为未完成。
 - **接口层**：每个业务域一个 `frontend/src/api/<domain>.ts` 和 `frontend/src/types/<domain>.ts`，统一走 `request<T>`、`ApiError`、`getErrorMessage`；不硬编码后端地址/密钥；页面复用 Element Plus 与 `ErrorState`，合并后不展示假数据。
-- 当前登录页未包含注册页；后端自助注册（`POST /api/v1/auth/register`）已可用，前端注册页留给 M1 账户页面按任务实现，不在本 PR 冒充已完成。
+- 前端注册页已接入公开路由 `/register`，调用真实后端自助注册（`POST /api/v1/auth/register`）；注册成功不自动登录，跳回登录页并按后端规范化用户名预填。
 
 ## 6. 跨模块接口
 
-1.3.3 业务服务不直接查 `course`/`course_teaching_team`/`course_enrollment`。课程模块对外提供只读 `CourseAccessService`（接口与初始实现位于 `com.spm.course.service`），供 1.3.3 的题库、组卷、测验、批改、成绩发布前校验；1.3.3 另增补 `courseTitle(Long)` 用于成绩列表展示课程名。语义与错误口径见 [跨模块接口提案](cross-module-course-access.md)；初始实现待黄琦铮（1.3.2）评审确认，正式课程模块可替换实现但保持接口语义。
+1.3.3 业务服务不直接查 `course`/`course_teaching_team`/`course_enrollment`。课程模块对外提供只读 `CourseAccessService`（接口与最终实现位于 `com.spm.course.service`），供 1.3.3 的题库、组卷、测验、批改、成绩发布前校验；1.3.3 增补的 `courseTitle(Long)` 只读方法用于成绩列表展示课程名，课程模块已确认并保留。语义与错误口径见 [跨模块接口说明与提案留档](cross-module-course-access.md)；2026-12-27 课程模块补齐完整访问矩阵测试，1.3.3 既有调用与测试保持通过。
+
+课程模块需要校验教学团队成员/展示姓名时，反向调用用户模块 `UserAccountService.findAccountsByIds` 获取 `UserAccountLookup` 只读摘要（不含密码哈希）；课程模块不直读 `sys_user*` 表。这是对“跨模块只读走 Service”的一次对向落地，1.3.1 如提供更完整用户目录接口可保持该抽象不变。
 
 ## 7. 事务、幂等与并发
 
@@ -63,8 +65,8 @@
   - 后端：`cd backend; .\mvnw.cmd test`
   - OpenAPI：`npx --yes @redocly/cli@2.94.0 lint --extends=minimal docs/api/openapi-v1.yaml`
   - 前端：`cd frontend; npm run type-check; npm run build`
-  - 迁移：只改 `V4+`，禁止编辑 V1/V2/V3。
-- DoD：代码合并、编译/测试/类型检查通过、契约/迁移/README 同步、至少 1 人评审、实际人时已记录。当前后端全量测试 38 个通过（含 1.3.3 的 5 个集成用例，见[系统测试记录](../acceptance/M1-exam-grade-system-test.md)）。
+  - 迁移：只改 `V6+`，禁止编辑 V1/V2/V3/V4/V5。
+- DoD：代码合并、编译/测试/类型检查通过、契约/迁移/README 同步、至少 1 人评审、实际人时已记录。当前后端全量测试 **60 个**通过（含 1.3.2 M2 资源 6、公告 3、留言板 5、课程 7 与 1.3.3 的 5 个集成用例，见[课程系统测试记录](../acceptance/M1-course-system-test.md)、[资源公告系统测试记录](../acceptance/M2-resource-announcement-system-test.md)与[成绩系统测试记录](../acceptance/M1-exam-grade-system-test.md)）。
 
 ## 9. 分支、接口变更与合并
 
@@ -81,6 +83,6 @@
 
 - C-01～C-05 / Q-01～Q-05 产品口径（预览旧格式与上限、题型/补考/时长、组卷比例、导入模板/评分精度、小测成绩是否需统计导出/外部导入）：由朱文清与教师确认后回填需求确认记录；未确认前按现有契约默认值/已确认边界实现，不擅自加功能。
 - B-04 共享外壳维护人：本 PR 暂按建议王浩天登记，待组会确认。
-- B-05 `CourseAccessService` 接口：本 PR 提供提案，待黄琦铮、朱家琦评审后在对应业务 PR 落地。
+- B-05 `CourseAccessService` 接口：课程模块已在 2026-12-27 补齐最终实现、`courseTitle` 只读增补与访问矩阵回归；剩余仅在组会/互评中由朱家琦确认接口调用结果，技术实现不再阻塞。
 - B-01 密码/展示名规则：本 PR 写入契约并实现（8-64 可见 ASCII、至少字母+数字、无空白；展示名去空白后 1-100 字符），需产品/教师追认。
 - 管理员全课程范围（B-07）已在契约写为规则，属于组内口径，仍需组会追认；如需“被授权管理员”另立授权模型。

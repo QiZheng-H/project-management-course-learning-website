@@ -1,4 +1,4 @@
-import { Collection, Document, EditPen, Finished, Memo, Tickets } from '@element-plus/icons-vue'
+import { Bell, Collection, Document, EditPen, Finished, FolderOpened, Memo, Tickets } from '@element-plus/icons-vue'
 import type { RoleRouteModule } from './types'
 
 export const teacherModule: RoleRouteModule = {
@@ -11,6 +11,30 @@ export const teacherModule: RoleRouteModule = {
       name: 'teacher-workbench',
       component: () => import('@/views/teacher/TeacherWorkbenchView.vue'),
       meta: { requiresAuth: true, roles: ['TEACHER'], title: '教师工作台' },
+    },
+    {
+      path: '/teacher/courses',
+      name: 'teacher-courses',
+      component: () => import('@/views/teacher/TeacherCourseView.vue'),
+      meta: { requiresAuth: true, roles: ['TEACHER'], title: '课程与教学团队' },
+    },
+    {
+      path: '/teacher/questions',
+      name: 'teacher-question-bank',
+      component: () => import('@/views/teacher/TeacherQuestionBankView.vue'),
+      meta: { requiresAuth: true, roles: ['TEACHER'], title: '题库与组卷' },
+    },
+    {
+      path: '/teacher/resources',
+      name: 'teacher-resources',
+      component: () => import('@/views/teacher/TeacherResourceView.vue'),
+      meta: { requiresAuth: true, roles: ['TEACHER'], title: '课程资源管理' },
+    },
+    {
+      path: '/teacher/announcements',
+      name: 'teacher-announcements',
+      component: () => import('@/views/teacher/TeacherAnnouncementView.vue'),
+      meta: { requiresAuth: true, roles: ['TEACHER'], title: '课程公告管理' },
     },
     {
       path: '/teacher/exams',
@@ -47,22 +71,22 @@ export const teacherModule: RoleRouteModule = {
       order: 20,
       icon: Collection,
       description: '编辑所授课程、章节内容与教学团队',
-      status: 'pending-m1',
-      plannedRouteName: 'teacher-courses',
+      status: 'available',
+      routeName: 'teacher-courses',
     },
     {
-      key: 'teacher-questions',
+      key: 'teacher-question-bank',
       label: '题库与组卷',
-      order: 30,
+      order: 40,
       icon: Memo,
       description: '维护或批量导入题目，并按比例约束组卷',
-      status: 'pending-m1',
-      plannedRouteName: 'teacher-question-bank',
+      status: 'available',
+      routeName: 'teacher-question-bank',
     },
     {
       key: 'teacher-exams',
       label: '测验与批阅',
-      order: 40,
+      order: 50,
       icon: Document,
       description: '组织在线小测验并批改简答题',
       status: 'available',
@@ -71,7 +95,7 @@ export const teacherModule: RoleRouteModule = {
     {
       key: 'teacher-grades',
       label: '成绩发布',
-      order: 50,
+      order: 60,
       icon: Finished,
       description: '确认并发布在线小测成绩',
       status: 'available',
@@ -80,11 +104,29 @@ export const teacherModule: RoleRouteModule = {
     {
       key: 'teacher-grades-query',
       label: '成绩查询',
-      order: 60,
+      order: 70,
       icon: Tickets,
       description: '查看所授课程已发布的小测成绩',
       status: 'available',
       routeName: 'teacher-grades',
+    },
+    {
+      key: 'teacher-resources',
+      label: '资源管理',
+      order: 30,
+      icon: FolderOpened,
+      description: '维护课程资源元数据、上传文件并发布或撤回',
+      status: 'available',
+      routeName: 'teacher-resources',
+    },
+    {
+      key: 'teacher-announcements',
+      label: '公告管理',
+      order: 35,
+      icon: Bell,
+      description: '发布课程公告、置顶与归档',
+      status: 'available',
+      routeName: 'teacher-announcements',
     },
   ],
 }
