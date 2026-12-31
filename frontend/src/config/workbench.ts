@@ -24,8 +24,8 @@ export const roleConfigs: Record<RoleCode, WorkbenchConfig> = {
     summary: '从这里走进课程、完成在线小测验，并在教师确认发布后查看自己的小测成绩。',
     icon: markRaw(Reading),
     nextSteps: [
-      { text: '浏览已发布课程，查看课程介绍、章节内容与教学团队', status: 'pending' },
-      { text: '选课并进入课程学习空间', status: 'pending' },
+      { text: '浏览已发布课程，查看课程介绍、章节内容与教学团队', status: 'available' },
+      { text: '选课并进入课程学习空间', status: 'available' },
       { text: '参加在线小测验，查询教师确认发布后的小测成绩', status: 'available' },
     ],
   },
