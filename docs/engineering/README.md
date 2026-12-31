@@ -44,7 +44,7 @@
 - **路由命名与权限**：`name` 用 kebab-case（如 `student-courses`、`teacher-question-bank`）；受保护路由必须带 `meta: { requiresAuth: true, roles: ['STUDENT'|'TEACHER'|'ADMIN'], title: '...' }`；`meta.roles` 是前端显示/导航限制，不是后端授权替代。后端仍以 URL 权限 + 方法级 `@PreAuthorize` + 资源归属校验为准。
 - **菜单挂载**：菜单随角色模块导出，`config/menu.ts` 只按 `order` 返回；`WorkbenchLayout.vue` 不维护业务菜单。`status: 'available'` 的菜单才渲染 `router-link`，`pending-m1` 只展示“待实现”且不可点击、不注册路由、不渲染假页面。新增菜单必须同步 `available`/`routeName` 与实际路由，否则视为未完成。
 - **接口层**：每个业务域一个 `frontend/src/api/<domain>.ts` 和 `frontend/src/types/<domain>.ts`，统一走 `request<T>`、`ApiError`、`getErrorMessage`；不硬编码后端地址/密钥；页面复用 Element Plus 与 `ErrorState`，合并后不展示假数据。
-- 当前登录页未包含注册页；后端自助注册（`POST /api/v1/auth/register`）已可用，前端注册页留给 M1 账户页面按任务实现，不在本 PR 冒充已完成。
+- 前端注册页已接入公开路由 `/register`，调用真实后端自助注册（`POST /api/v1/auth/register`）；注册成功不自动登录，跳回登录页并按后端规范化用户名预填。
 
 ## 6. 跨模块接口
 

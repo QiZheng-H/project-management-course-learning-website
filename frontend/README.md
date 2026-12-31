@@ -1,16 +1,23 @@
 # frontend · 前端工程
 
-> **状态：M2 教师端资源/公告页面（黄琦铮，2026-12-27）与学员端留言板 MVP 页面（陈宏宇，分支 `feat/1.3.2-message-board`，2026-12-31，待评审合并）已完成。** 在 PR #8 的教师端 M1 页面上新增 `/teacher/resources`（资源、SHA-256、分片上传/断点续传/秒传、发布/撤回、受保护下载）与 `/teacher/announcements`（草稿/发布/撤回/置顶/归档/删除）；学员端新增“课程留言板”页面 `StudentMessageBoardView`（我的已选课程、分页列表、发表主留言、单层回复、删除本人留言），调用真实留言接口，**路由与菜单由主智能体统一接入**（本分支不修改 `router/`）。学员端资源区/公告栏、管理员页面、前端注册页以及在线预览仍未实现；这些属于其他分工，不以假数据占位。
+> **状态：M2 教师端资源/公告页面（黄琦铮，2026-12-27）与学员端注册、课程浏览/选课、资源区、公告栏、留言板页面（2026-12-31，分支 `feat/1.3.2-message-board`，待评审合并）已完成并接入路由/菜单。** 在 PR #8 的教师端 M1 页面上新增 `/teacher/resources`（资源、SHA-256、分片上传/断点续传/秒传、发布/撤回、受保护下载）与 `/teacher/announcements`（草稿/发布/撤回/置顶/归档/删除）；学员端新增 `/register`、`/student/courses`（含课程详情 `/student/courses/:courseId`）、`/student/resources`、`/student/announcements`、`/student/message-board`，全部调用真实后端接口。管理员页面与文件转换/在线预览仍未实现；这些属于其他分工，不以假数据占位。
 
 ## 当前已实现
 
-- `/login`：用户名/密码表单、参数校验、错误提示、登录后按角色跳转；密码错误时展示后端统一错误消息。
+- `/login`：用户名/密码表单、参数校验、错误提示、登录后按角色跳转；密码错误时展示后端统一错误消息；提供“注册新账号”入口，并在注册成功跳回时预填后端规范化用户名与成功提示。
+- `/register`：学员自助注册（用户名、显示名称、密码与确认密码），前端按后端规则校验后调用真实 `POST /api/v1/auth/register`；成功后不保存令牌、不自动登录，跳回登录页。后端仍负责用户名唯一性、密码强度与角色约束。
 - `/student`、`/teacher`、`/admin`：三个角色工作台，共享 `WorkbenchLayout` 外壳，展示真实登录用户名 `username`、展示名称 `displayName`、角色代码与用户编号；明确列出尚未开放的后续能力。
 - **学员端在线测验与成绩（2026-12-26 新增）**：
   - `/student/exams`：列出本人已选且已发布课程的 `ACTIVE` 测验；可开始或继续答题，选择题支持单选/多选、简答题填文本；交卷后显示已提交回执，不直接显示分数。
-  - `/student/grades`：仅展示教师已确认发布的本人小测成绩（课程、测验、客观分、主观分、总分、满分、发布时间）；未发布记录不显示。
-- **学员端课程留言板 MVP（2026-12-31 新增，路由待主智能体接入）**：
-  - `views/student/StudentMessageBoardView.vue`：从“我的已选课程”（`GET /enrollments/me`）下拉选择课程并分页列出主留言及内嵌回复，显示作者显示名与时间；可发表主留言（1–1000 字符）、对主留言进行一层回复、删除自己的留言（管理员亦显示删除按钮；课程负责人的删除权限由后端判定）；带加载态、空态、错误提示与删除确认。无已选课程时提示先选课。作者只由登录令牌决定，页面不提交 `authorId`。该页面尚未注册路由/菜单（不改 `router/`），建议路由见下文。
+- `/student/grades`：仅展示教师已确认发布的本人小测成绩（课程、测验、客观分、主观分、总分、满分、发布时间）；未发布记录不显示。
+- **学员端课程与选课（2026-12-31 新增）**：
+  - `/student/courses`：支持“全部课程 / 我的选课”切换与关键词搜索，分页浏览已发布课程；展示摘要、教学团队、学期、学分/学时与已选状态，可从列表或详情页选课。
+  - `/student/courses/:courseId`：展示课程介绍、发布状态的章节内容与教学团队；选课成功后更新状态；对已选但已归档的课程通过我的选课记录兜底展示，对不存在/不可见课程给出明确提示。章节为纯文本安全渲染，不使用 `v-html`。
+- **学员端课程资源与公告（2026-12-31 新增）**：
+  - `/student/resources`：从“我的已选课程”选择课程，仅列出已发布资源，支持关键词搜索、分页切换课程与下载原文件；下载经 JWT 与 blob 处理。不提供在线预览，不将原文件下载当作 R04 预览验收。
+  - `/student/announcements`：从“我的已选课程”选择课程，仅列出已发布公告，置顶优先排序，支持分页与公告详情弹窗；公告正文按纯文本展示。
+- **学员端课程留言板 MVP（2026-12-31 新增，已接入路由/菜单）**：
+  - `/student/message-board`（`StudentMessageBoardView.vue`）：从“我的已选课程”（`GET /enrollments/me`）下拉选择课程并分页列出主留言及内嵌回复，显示作者显示名与时间；可发表主留言（1–1000 字符）、对主留言进行一层回复、删除自己的留言（管理员亦显示删除按钮；课程负责人的删除权限由后端判定）；带加载态、空态、错误提示与删除确认。无已选课程时提示先选课。作者只由登录令牌决定，页面不提交 `authorId`。
 - **教师端测验、批改与成绩（2026-12-26 新增）**：
   - `/teacher/exams`：查看所属教学团队课程的测验列表，按课程新建 `DRAFT` 测验（引用已固化试卷）、发布或关闭测验；查看已提交答卷列表，进入批改详情为简答题评分/改分（发布前改分需填原因），并可发布成绩。
   - `/teacher/grade-publish`、`/teacher/grades`：按课程查看测验的答卷状态并确认发布成绩，或查询已发布成绩；两个入口复用 `TeacherGradeView`，按路由区分发布与查询侧重。
@@ -23,7 +30,7 @@
 - **教师端公告管理（2026-12-27 M2 新增）**：
   - `/teacher/announcements`：按课程分页查看公告，状态筛选；新建/编辑标题、正文、状态、置顶；快捷发布/撤回、星标置顶/取消置顶、删除；列表提示“草稿被置顶仍不会向学员显示”。公告读取只调用真实接口，不显示假数据。
 - **分角色模块化路由/菜单（2026-12-26）**：`src/router/modules/{student,teacher,admin}.ts` 分别声明各角色路由与菜单（含 `owner/role/routes/menu`），`src/router/modules/index.ts` 汇总为 `roleRouteModules`；`src/config/menu.ts` 的 `getRoleMenu(role)` 按模块与 `order` 生成菜单，`WorkbenchLayout` 不再手工维护角色菜单。`status: 'available'` 的工作台菜单可点击；其余 `pending-m1` 菜单仅展示并标注“待实现”，不可点击、不注册假路由。
-- 当前待实现菜单：学员“课程与选课”；管理员工作台全部菜单。教师端菜单（课程与教学团队、资源管理、公告管理、题库与组卷、在线测验、成绩发布、成绩查询）均已为 `available` 并注册真实路由。学员端“留言板”页面已实现，菜单/路由尚未注册，待主智能体在 `router/modules/student.ts` 统一接入（建议：从 `@element-plus/icons-vue` 追加导入 `ChatDotRound`；`routes` 增加 `{ path: '/student/message-board', name: 'student-message-board', component: () => import('@/views/student/StudentMessageBoardView.vue'), meta: { requiresAuth: true, roles: ['STUDENT'], title: '课程留言板' } }`；`menu` 增加 `{ key: 'student-message-board', label: '课程留言板', order: 35, icon: ChatDotRound, description: '在已选课程中查看、发表与回复留言', status: 'available', routeName: 'student-message-board' }`）。
+- 当前待实现菜单：管理员工作台全部菜单。教师端菜单（课程与教学团队、资源管理、公告管理、题库与组卷、在线测验、成绩发布、成绩查询）均已为 `available` 并注册真实路由。学员端菜单（课程与选课、在线小测验、我的小测成绩、课程留言板、课程资源、课程公告）均已为 `available` 并注册真实路由；`/register` 为公开路由，不在侧栏菜单中。
 - `/403`：已登录但访问非本角色页面时由路由守卫进入，提供“返回我的工作台”和“切换账号”。
 - `/404`：兜底未知路径。
 - 登录态只在 `sessionStorage` 保存令牌（键 `spm.access-token`）；退出时清除令牌与 Pinia 用户状态。刷新页面后由 `/auth/me` 恢复并校验登录态。
@@ -42,7 +49,7 @@
 | Axios | `1.7.9` | 统一 HTTP 客户端与拦截器 |
 | `vue-tsc` | `2.2.12` | Vue 类型检查 |
 
-实际安装版本以 `package-lock.json` 为准；需要 Node.js 20 或更高版本、npm。`md-editor-v3`、`markdown-it`、`DOMPurify` 等属于后续内容/资源页面，本轮未安装、未伪造功能；成绩仅做在线小测的核定、发布、查询与核对，不含成绩统计/导出页面。
+实际安装版本以 `package-lock.json` 为准；需要 Node.js 20 或更高版本、npm。`md-editor-v3`、`markdown-it`、`DOMPurify` 未安装，课程介绍、公告正文与资源页面均以纯文本安全展示，在线文档预览留待 1.3.4；成绩仅做在线小测的核定、发布、查询与核对，不含成绩统计/导出页面。
 
 ## 目录结构（实际）
 
@@ -55,7 +62,7 @@ frontend/
 ├── index.html
 ├── public/favicon.svg
 └── src/
-    ├── api/auth.ts               # 登录、当前用户 API（尚未接入 register）
+    ├── api/auth.ts               # 登录、注册、当前用户 API
     ├── api/course.ts             # 课程/章节/教学团队/选课 API 封装
     ├── api/resource.ts           # 资源策略/列表/更新/删除、分片会话/断点续传与 blob 下载 API
     ├── api/announcement.ts       # 公告列表/创建/编辑/删除/置顶 API
@@ -70,7 +77,7 @@ frontend/
     ├── router/index.ts           # 聚合角色模块路由、登录/角色守卫、标题
     ├── router/modules/types.ts   # 角色模块、路由、菜单项类型
     ├── router/modules/index.ts   # 模块汇总 roleRouteModules
-    ├── router/modules/public.ts  # /login、/403、404 等公共路由
+    ├── router/modules/public.ts  # /login、/register、/403、404 等公共路由
     ├── router/modules/student.ts # 学员路由/菜单（owner 朱文清）
     ├── router/modules/teacher.ts # 教师路由/菜单（owner 黄琦铮）
     ├── router/modules/admin.ts   # 管理员路由/菜单（owner 王浩天）
@@ -80,10 +87,13 @@ frontend/
     ├── types/                    # ApiResponse、角色/用户等类型
     ├── utils/request.ts          # Axios 实例、统一响应与 401/403 处理
     ├── utils/session.ts          # sessionStorage 令牌读写
+    ├── utils/studentCourse.ts    # 学员课程接口的错误识别、分页扫描与纯文本章节工具
     ├── views/
     │   ├── RootRedirectView.vue  # 入口按登录态/角色重定向
-    │   ├── auth/LoginView.vue
-    │   ├── student/StudentWorkbenchView.vue、StudentExamView.vue、StudentGradesView.vue、StudentMessageBoardView.vue（留言板，路由待接入）
+    │   ├── auth/LoginView.vue、RegisterView.vue
+    │   ├── student/StudentWorkbenchView.vue、StudentCoursesView.vue、StudentCourseDetailView.vue、
+    │   │             StudentResourcesView.vue、StudentAnnouncementsView.vue、StudentExamView.vue、
+    │   │             StudentGradesView.vue、StudentMessageBoardView.vue
     │   ├── teacher/TeacherWorkbenchView.vue、TeacherCourseView.vue、TeacherQuestionBankView.vue、
     │   │             TeacherResourceView.vue、TeacherAnnouncementView.vue、TeacherExamView.vue、TeacherGradeView.vue
     │   ├── admin/AdminWorkbenchView.vue
@@ -136,17 +146,22 @@ npm run build        # vue-tsc --noEmit && vite build，产物在 frontend/dist/
 - **路由元数据**：`requiresAuth`、`roles`、`title`。未登录访问受保护页面跳转 `/login?redirect=...`；已登录但角色不匹配进入 `/403`；已登录再访问 `/login` 回到自己的 `homePath`。路由守卫只改善体验，真正的权限校验在后端。
 - **模块边界**：路由与菜单只通过 `roleRouteModules` 聚合；新增 M1 页面时在对应角色模块注册真实路由并把菜单由 `pending-m1` 改为 `available`，后端接口未实现前不得改为可点击或写假数据。
 - **真实身份展示**：登录时先保存后端登录响应中的账号；进入工作台时再通过 `GET /api/v1/auth/me` 回查，刷新页面也由守卫调用 `/me`。页面不内置用户名/角色假数据。
-- **能力状态边界**：工作台只展示“当前登录身份”“业务能力状态（已开放 / 待实现）”“已落地基础能力”；教师端 5 项均显示已开放（课程/资源/公告/题库/成绩），学员端在线测验/成绩已开放；留言板 MVP 页面与 API 封装已实现但尚未接入工作台菜单/路由（待主智能体统一接入），管理员均待实现；不会显示虚构课程、题目、成绩或统计。后续接入必须等后端接口与 `docs/api/openapi-v1.yaml` 同步落地。
+- **能力状态边界**：工作台只展示“当前登录身份”“业务能力状态（已开放 / 待实现）”“已落地基础能力”；教师端 5 项均显示已开放（课程/资源/公告/题库/成绩），学员端课程浏览/选课、在线测验/成绩、资源、公告、留言板均已开放；管理员能力均待实现；不会显示虚构课程、题目、成绩或统计。
 
 ## 角色入口
 
 | 路径 | 角色 | 当前内容 |
 |:---|:---|:---|
-| `/login` | 未登录 | 登录表单；已登录访问会回到本人工作台；尚无注册页面 |
-| `/student` | `STUDENT` | 学员工作台，真实身份来自 `/auth/me`；侧栏含在线小测验、我的小测成绩与待实现菜单 |
+| `/login` | 未登录 | 登录表单；已登录访问会回到本人工作台；提供注册入口 |
+| `/register` | 未登录 | 学员自助注册；成功后回到登录页并预填用户名 |
+| `/student` | `STUDENT` | 学员工作台，真实身份来自 `/auth/me`；侧栏含课程与选课、在线小测验、我的小测成绩、课程留言板、课程资源、课程公告 |
+| `/student/courses` | `STUDENT` | 课程浏览与选课：已发布课程列表、我的选课、搜索与选课 |
+| `/student/courses/:courseId` | `STUDENT` | 课程详情：介绍、章节、教学团队与选课 |
+| `/student/resources` | `STUDENT` | 课程资源：已发布资源筛选与原文件下载 |
+| `/student/announcements` | `STUDENT` | 课程公告：已发布公告、置顶排序与详情 |
+| `/student/message-board` | `STUDENT` | 课程留言板：已选课程下拉、分页主留言/回复、发表、回复、删除本人留言 |
 | `/student/exams` | `STUDENT` | 在线小测验：开始/继续答题、交卷 |
 | `/student/grades` | `STUDENT` | 我的小测成绩：仅教师已发布记录 |
-| `StudentMessageBoardView`（未注册路由） | `STUDENT` | 课程留言板：已选课程下拉、分页主留言/回复、发表、回复、删除本人留言；建议注册为 `/student/message-board`（`student-message-board`） |
 | `/teacher` | `TEACHER` | 教师工作台，真实身份来自 `/auth/me`；侧栏含课程与教学团队、题库与组卷、在线测验、成绩发布与成绩查询 |
 | `/teacher/courses` | `TEACHER` | 课程与教学团队：课程草稿/编辑/发布、章节树、Markdown 内容与团队全量维护 |
 | `/teacher/questions` | `TEACHER` | 题库与组卷：题目维护/归档、`.xlsx` 分批导入、比例组卷与固化快照查看 |
@@ -163,5 +178,5 @@ npm run build        # vue-tsc --noEmit && vite build，产物在 frontend/dist/
 
 - 请求集中在 `src/api/`，组件不直接散写 Axios；字段、错误码与分页以 [OpenAPI v1.3.0](../docs/api/openapi-v1.yaml) 和 [API 文档说明](../docs/api/README.md) 为准。
 - 演示账号与持久化/重启验证见[根 README 快速开始](../README.md#快速开始)。密码只由后端校验并只存 BCrypt 哈希，前端不保存明文密码。
-- 已实现的教师端功能包括课程/章节/教学团队维护、资源分片/断点续传与公告发布置顶、题库维护/批量导入/比例组卷、在线测验创建/发布/关闭、答卷查看、简答题人工批改与发布前改分、成绩确认发布与查询核对；学员端包括在线测验/成绩与课程留言板 MVP 页面；全部调用真实接口。学员端在教师发布前不显示成绩；资源/公告学员页面与在线预览尚未实现，不属于前端交付。成绩只做在线小测验，不开发期末/预警，也不做成绩导入、汇总统计、导出。
+- 已实现的教师端功能包括课程/章节/教学团队维护、资源分片/断点续传与公告发布置顶、题库维护/批量导入/比例组卷、在线测验创建/发布/关闭、答卷查看、简答题人工批改与发布前改分、成绩确认发布与查询核对；学员端包括注册、课程浏览/选课、课程资源、课程公告、在线测验/成绩与课程留言板页面；全部调用真实接口。学员端在教师发布前不显示成绩；管理员页面与文件转换/在线预览尚未实现。成绩只做在线小测验，不开发期末/预警，也不做成绩导入、汇总统计、导出。
 - 页面主责见[项目启动会纪要暨技术路线决议 v1.3 修订稿](<../deliverables/SPM-8/kickoff/SPM-8 项目启动会纪要暨技术路线决议.md>)（待组会追认，已发布基线为 v1.2）与[第二周周报](<../deliverables/SPM-8/week2/SPM-8 第二周周报（分工、进度与成本计划）.pdf>)；工程约定见[工程约定与 M1 开工前落实](../docs/engineering/README.md)。

@@ -1,6 +1,6 @@
 # backend · 后端工程
 
-> **状态：M2 / 1.3.2 资源与公告（黄琦铮，2026-12-27）与课程留言板（陈宏宇，1.1.6 / 2026-12-31，分支 `feat/1.3.2-message-board`，待评审合并）已实现。** 在 PR #8 的 M1 31 个接口上新增课程资源 12 个、课程公告 6 个接口与课程留言板 3 个接口（分页列表、发表/回复、删除）；迁移新增 V4（资源/分片/公告 4 表）与 V5（`message` 1 表）。全量 **60 个自动化测试通过**（新增 `ResourceM2IntegrationTest` 6、`AnnouncementM2IntegrationTest` 3、`MessageBoardIntegrationTest` 5，`InfrastructureIntegrationTest` 增至 6）。文件转换/在线预览（1.3.4）、学员资源区/公告栏页面、独立教师留言管理页等其它 M2 分工不在本分支实现。
+> **状态：M2 / 1.3.2 资源与公告（黄琦铮，2026-12-27）与课程留言板（陈宏宇，1.1.6 / 2026-12-31，分支 `feat/1.3.2-message-board`，待评审合并）已实现。** 在 PR #8 的 M1 31 个接口上新增课程资源 12 个、课程公告 6 个接口与课程留言板 3 个接口（分页列表、发表/回复、删除）；迁移新增 V4（资源/分片/公告 4 表）与 V5（`message` 1 表）。全量 **60 个自动化测试通过**（新增 `ResourceM2IntegrationTest` 6、`AnnouncementM2IntegrationTest` 3、`MessageBoardIntegrationTest` 5，`InfrastructureIntegrationTest` 增至 6）。前端学员端对应页面已叠加交付；文件转换/在线预览（1.3.4）、管理员页面与独立教师留言管理页等其它 M2 分工不在本分支实现。
 
 ## 已落地内容
 
