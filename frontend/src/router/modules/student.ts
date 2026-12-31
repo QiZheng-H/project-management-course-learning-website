@@ -1,4 +1,4 @@
-import { Collection, Notebook, Reading, Tickets } from '@element-plus/icons-vue'
+import { Bell, Collection, FolderOpened, Notebook, Reading, Tickets } from '@element-plus/icons-vue'
 import type { RoleRouteModule } from './types'
 
 export const studentModule: RoleRouteModule = {
@@ -23,6 +23,18 @@ export const studentModule: RoleRouteModule = {
       name: 'student-grades',
       component: () => import('@/views/student/StudentGradesView.vue'),
       meta: { requiresAuth: true, roles: ['STUDENT'], title: '我的小测成绩' },
+    },
+    {
+      path: '/student/resources',
+      name: 'student-resources',
+      component: () => import('@/views/student/StudentResourcesView.vue'),
+      meta: { requiresAuth: true, roles: ['STUDENT'], title: '课程资源' },
+    },
+    {
+      path: '/student/announcements',
+      name: 'student-announcements',
+      component: () => import('@/views/student/StudentAnnouncementsView.vue'),
+      meta: { requiresAuth: true, roles: ['STUDENT'], title: '课程公告' },
     },
   ],
   menu: [
@@ -61,6 +73,24 @@ export const studentModule: RoleRouteModule = {
       description: '查看教师确认发布后的小测成绩',
       status: 'available',
       routeName: 'student-grades',
+    },
+    {
+      key: 'student-resources',
+      label: '课程资源',
+      order: 50,
+      icon: FolderOpened,
+      description: '查看已选课程的已发布资源并下载原文件',
+      status: 'available',
+      routeName: 'student-resources',
+    },
+    {
+      key: 'student-announcements',
+      label: '课程公告',
+      order: 60,
+      icon: Bell,
+      description: '查看已选课程的已发布公告与置顶公告',
+      status: 'available',
+      routeName: 'student-announcements',
     },
   ],
 }
