@@ -41,6 +41,7 @@ export const roleConfigs: Record<RoleCode, WorkbenchConfig> = {
       { text: '组织在线测验、批改简答题，确认发布并查询小测成绩', status: 'available' },
       { text: '上传、发布并维护课程资源，支持分片与断点续传', status: 'available' },
       { text: '发布、置顶、撤回并维护课程公告', status: 'available' },
+      { text: '查看所授课程留言，管理并删除无效或不当留言', status: 'available' },
     ],
   },
   ADMIN: {
