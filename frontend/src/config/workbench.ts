@@ -48,12 +48,13 @@ export const roleConfigs: Record<RoleCode, WorkbenchConfig> = {
     roleLabel: '管理员',
     eyebrow: 'ADMIN WORKSPACE',
     headline: '管理员工作台',
-    summary: '管理平台全部课程、题库、测验与成绩数据，保障教学过程与权限范围符合平台规则。',
+    summary: '统一管理平台全部课程、题库、测验与成绩数据，保障教学过程与权限范围符合平台规则。',
     icon: markRaw(Setting),
     nextSteps: [
-      { text: '管理全部课程、章节与教学团队，无需逐门额外授权', status: 'pending' },
-      { text: '管理全部题库、试卷、测验、批阅与成绩发布', status: 'pending' },
-      { text: '按确认范围查看审计与运行信息', status: 'pending' },
+      { text: '管理全部课程、章节与教学团队，无需逐门额外授权', status: 'available' },
+      { text: '管理全部课程的题库、批量导入与比例组卷', status: 'available' },
+      { text: '组织全部课程在线测验，批阅简答题并确认发布成绩', status: 'available' },
+      { text: '按课程只读查询全部小测成绩与批改、发布状态', status: 'available' },
     ],
   },
 }
