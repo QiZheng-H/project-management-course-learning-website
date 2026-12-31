@@ -1,19 +1,20 @@
 openapi: 3.0.3
 info:
   title: SPM 在线学习平台 API
-  version: 1.2.0
+  version: 1.3.0
   description: |
-    SPM-8 项目接口契约 v1.2.0：在 M1 契约基础上新增黄琦铮分工的 M2 / 1.3.2 课程资源与课程公告操作，依据《SPM-8 需求确认记录》v1.1 修订稿（R04）、启动会 v1.3 修订稿、D4 预览预研的输入建议与项目工程约定编制；两修订稿仍待组会追认。
+    SPM-8 项目接口契约 v1.3.0：在 M1 契约与 M2 / 1.3.2 资源公告契约基础上，新增陈宏宇分工的 M2 / 1.3.2 课程留言板（1.1.6）操作；资源与公告操作依据《SPM-8 需求确认记录》v1.1 修订稿（R04）、启动会 v1.3 修订稿、D4 预览预研的输入建议与项目工程约定编制，两修订稿仍待组会追认；留言板按课程项目 MVP 范围与现有 `CourseAccessService` 权限模型落地。
 
     ## 实现状态（必须与代码一致）
-    - **已实现（49 个）**：M1 的 31 个操作继续保持 implemented（认证与账户 4、课程与选课 4、教师课程内容 6、题库/组卷/测验/批改/成绩 17）；本次新增 **M2 / 1.3.2 资源与公告 18 个操作**（资源策略/列表/直接上传/详情/更新/删除/下载 7、分片上传初始化/状态/分片/完成/取消 5、公告列表/创建/详情/编辑/删除/置顶 6）。
-      当前契约全部 49 个操作均已实现（`x-implementation-status: implemented`），运行中的 SpringDoc/Swagger 展示全部已注册业务接口；Actuator 健康检查 `GET /actuator/health` 已实现但不属于 `/api/v1` 业务契约层，返回 `{"status":"UP"}`，不套用业务统一响应体。
-    - **本次 M2 范围仅为黄琦铮分工的 1.3.2 资源/公告后端与教师端管理**：学员资源区页面、文件转换/在线预览（1.3.4，王浩天）、公告栏学员前端（1.1.7，朱文清）、留言板（1.1.6）不在本契约新增操作内。本契约不包含期末成绩、加权总评、预警或任何成绩统计/导出接口。
+    - **已实现（52 个）**：M1 的 31 个操作继续保持 implemented（认证与账户 4、课程与选课 4、教师课程内容 6、题库/组卷/测验/批改/成绩 17）；M2 / 1.3.2 资源与公告 18 个操作（资源策略/列表/直接上传/详情/更新/删除/下载 7、分片上传初始化/状态/分片/完成/取消 5、公告列表/创建/详情/编辑/删除/置顶 6）；本次新增 **M2 / 1.3.2 课程留言板 3 个操作**（留言分页列表、发表留言/回复、删除留言）。
+      当前契约全部 52 个操作均已实现（`x-implementation-status: implemented`），运行中的 SpringDoc/Swagger 展示全部已注册业务接口；Actuator 健康检查 `GET /actuator/health` 已实现但不属于 `/api/v1` 业务契约层，返回 `{"status":"UP"}`，不套用业务统一响应体。
+    - **本次 M2 范围仅为黄琦铮分工的 1.3.2 资源/公告（后端与教师端管理）与陈宏宇分工的 1.3.2 留言板（1.1.6，后端与学员端页面）**：学员资源区页面、文件转换/在线预览（1.3.4，王浩天）、公告栏学员前端（1.1.7，朱文清）仍不在本契约新增范围内；留言板不提供独立教师管理页，教师/管理员通过同一删除接口按课程管理权限管理留言。本契约不包含期末成绩、加权总评、预警或任何成绩统计/导出接口。
 
     ## 角色与数据范围（M1/M2 执行口径，待课程方最终确认）
     - `ADMIN` 为平台管理员，可管理全部课程及其资源、公告、题库、试卷、测验与成绩，不另设“课程授权给管理员”的配置。
     - `TEACHER` 仅可管理自己所属教学团队课程下的内容、资源、公告、试卷、测验与成绩；非本课程教师访问本团队不可见资源按 404 处理，不泄露课程内部数据；可见资源上的负责人级操作权限不足按 403（B-05 已落地，由课程模块 `CourseAccessService` 统一判定）。教学团队成员维护资源/公告使用 `canTeach`；资源或公告本身无单独的负责人级限制。
     - `STUDENT` 仅可浏览可见课程、选课、读取已选且已发布课程的已发布资源/公告与元数据、下载资源、作答本人答卷与查询本人已发布的在线小测验成绩；不能上传、编辑、删除或置顶。
+    - 课程留言板（M2 / 1.3.2 已实现）：`STUDENT` 仅可查看、发表、回复和删除（仅本人）已选且 `PUBLISHED` 课程下的留言；`TEACHER` 仅可访问自己所属教学团队课程下的留言，其中课程负责人（`LEAD_TEACHER`）可删除本课程任意留言，非负责人教师仅可删除本人留言；`ADMIN` 可查看、发表并删除任意课程留言。作者一律取自登录令牌。非课程可见者访问、发言或删除统一按 404 处理，不泄露课程或留言是否存在；课程可见但非作者且无课程管理权限者删除他人留言返回 403。
     - 学员账号由公开注册接口创建且只能获得 `STUDENT` 角色；教师与管理员账号由初始化数据或管理员运维流程创建，不提供公开自助注册。
 
     ## 统一约定
@@ -41,7 +42,7 @@ info:
     | 50001 | 500 | 系统异常（仅返回通用提示，详情只记录在服务端日志） |
 
     > 除登录失败固定为 `40102` 外，401 通常为 `40101`；详细错误以实际 `code` 为准。M1/M2 已实现接口统一复用上述通用码，不新增模块专属错误码。资源上传超限/非法容器/文件内容与声明不一致使用 42201；上传会话状态不适合继续操作使用 40901。
-  x-contract-baseline: M1 P0 v1 + M2 1.3.2 resources/announcements
+  x-contract-baseline: M1 P0 v1 + M2 1.3.2 resources/announcements + message board
 servers:
   - url: /
     description: 同源 API（本地开发浏览器通过 Vite 将 /api 代理到 http://localhost:8080；在线调试时使用当前后端服务地址）
@@ -66,6 +67,8 @@ tags:
     description: 已实现：课程资源元数据、直接上传与下载；分片上传初始化、断点续传、分片校验、合并完成、取消；教师/ADMIN 管理，学员只读已发布资源。
   - name: 课程公告（M2 已实现）
     description: 已实现：教师/ADMIN 新建、编辑、发布/撤回、置顶、删除；学员仅可见已选且 PUBLISHED 课程下的 PUBLISHED 公告，置顶优先。
+  - name: 课程留言板（M2 已实现）
+    description: 已实现：课程可见者分页查看留言（主留言内嵌一层回复）、发表主留言或回复、删除留言（作者本人或课程管理者）；未提供多级回复、审批、敏感词、点赞与附件。
 paths:
   /api/v1/auth/register:
     post:
@@ -1840,6 +1843,99 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/v1/messages:
+    get:
+      operationId: listMessages
+      tags:
+        - 课程留言板（M2 已实现）
+      x-implementation-status: implemented
+      summary: 分页查询课程留言
+      description: 已实现。返回指定课程的主留言分页，每条主留言内嵌其全部回复（replies，按发表时间升序、同时间按 id 升序）；主留言按发表时间倒序、同时间按 id 倒序。分页 total 只统计主留言数量。仅课程可见者（ADMIN、本课程教学团队、已选且 PUBLISHED 课程的学员）可查看，其他已登录用户统一返回 404 / 40401，不泄露课程或留言是否存在；DRAFT 课程对学员不可见。page/size 越界或 courseId 缺失/非正整数返回 400。
+      x-required-roles: [STUDENT, TEACHER, ADMIN]
+      parameters:
+        - name: courseId
+          in: query
+          required: true
+          description: 课程主键
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+      responses:
+        '200':
+          description: 留言分页列表（主留言内嵌回复）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagePageApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createMessage
+      tags:
+        - 课程留言板（M2 已实现）
+      x-implementation-status: implemented
+      summary: 发表课程留言或回复留言
+      description: 已实现。作者一律取自登录令牌（请求中的 authorId 等未声明字段忽略）。parentId 为空时发表主留言；非空时回复同课程的一条主留言，仅支持一层回复（回复本身不能作为 parentId）。父留言不存在、属于其他课程或父留言本身是回复时返回 400 / 40001。内容去首尾空白后须为 1–1000 字符。仅课程可见者可发言，其他已登录用户返回 404 / 40401；DRAFT 课程对学员不可见也不可发言。
+      x-required-roles: [STUDENT, TEACHER, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageCreateRequest'
+      responses:
+        '201':
+          description: 留言或回复已发表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/messages/{messageId}:
+    parameters:
+      - $ref: '#/components/parameters/MessageIdPath'
+    delete:
+      operationId: deleteMessage
+      tags:
+        - 课程留言板（M2 已实现）
+      x-implementation-status: implemented
+      summary: 删除课程留言
+      description: 已实现。留言作者本人可删除自己的留言；ADMIN 或本课程负责人（LEAD_TEACHER，按 CourseAccessService 的 canManageCourse 判定）可删除本课程任意留言；其他课程可见但无权限者删除他人留言返回 403 / 40301。物理删除主留言时同课程回复一并级联删除。留言不存在或课程不可见返回 404 / 40401，不泄露留言是否存在；messageId 非正整数或类型错误返回 400。
+      x-required-roles: [STUDENT, TEACHER, ADMIN]
+      responses:
+        '200':
+          description: 留言已删除
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageDeleteApiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1964,6 +2060,15 @@ components:
       in: path
       required: true
       description: 课程公告主键
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    MessageIdPath:
+      name: messageId
+      in: path
+      required: true
+      description: 课程留言主键
       schema:
         type: integer
         format: int64
@@ -4526,3 +4631,114 @@ components:
           properties:
             data:
               $ref: '#/components/schemas/AnnouncementDeleteData'
+    MessageData:
+      type: object
+      description: 课程留言；顶层项为主留言，replies 为其回复（按发表时间升序）；回复项的 replies 恒为空数组
+      required: [id, courseId, authorId, authorDisplayName, content, parentId, createdAt, replies]
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 101
+        courseId:
+          type: integer
+          format: int64
+          example: 10
+        authorId:
+          type: integer
+          format: int64
+          description: 作者用户主键，取自登录令牌，不接受前端传入
+          example: 3
+        authorDisplayName:
+          type: string
+          description: 作者显示名（取自账号资料；空白时回退为用户名）
+          example: 张同学
+        content:
+          type: string
+          maxLength: 1000
+          description: 留言正文（去首尾空白后 1–1000 字符）
+          example: 老师，第三章的例题可以在哪里下载？
+        parentId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 被回复的主留言主键；主留言为 null
+          example: null
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-28T10:15:00+08:00'
+        replies:
+          type: array
+          description: 回复列表；主留言按发表时间升序内嵌全部回复，回复项恒为空数组
+          items:
+            $ref: '#/components/schemas/MessageData'
+    MessageCreateRequest:
+      type: object
+      description: 发表留言或回复；authorId、authorDisplayName、createdAt 等未声明字段一律忽略
+      required: [courseId, content]
+      properties:
+        courseId:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 10
+        parentId:
+          type: integer
+          format: int64
+          minimum: 1
+          nullable: true
+          description: 可选；非空时回复同课程的一条主留言，仅支持一层回复
+          example: null
+        content:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: 留言正文；去首尾空白后 1–1000 字符
+          example: 老师，第三章的例题可以在哪里下载？
+    MessageDeleteData:
+      type: object
+      required: [messageId, deleted]
+      properties:
+        messageId:
+          type: integer
+          format: int64
+          example: 101
+        deleted:
+          type: boolean
+          example: true
+    MessagePageData:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [records]
+          properties:
+            records:
+              type: array
+              description: 主留言列表（每条内嵌 replies）；total 只统计主留言数量
+              items:
+                $ref: '#/components/schemas/MessageData'
+    MessageApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/MessageData'
+    MessagePageApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/MessagePageData'
+    MessageDeleteApiResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/MessageDeleteData'

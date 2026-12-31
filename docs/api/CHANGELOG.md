@@ -2,6 +2,15 @@
 
 > 接口变更须提前 1 天公告并同步契约、前后端代码、测试与相关数据库迁移；破坏性变更升版本或在评审同意后替换。
 
+## v1.3.0 — 2026-12-31（陈宏宇 M2 / 1.3.2 留言板 1.1.6 MVP 新增）
+
+- 在 M1 31 个操作与黄琦铮 M2 资源/公告 18 个操作之上，新增 **3 个课程留言板操作**：`listMessages`（`GET /api/v1/messages`，分页查询课程留言，主留言内嵌回复）、`createMessage`（`POST /api/v1/messages`，发表主留言或单层回复）、`deleteMessage`（`DELETE /api/v1/messages/{messageId}`，删除留言）。全部为 `x-implementation-status: implemented`、`x-required-roles: [STUDENT, TEACHER, ADMIN]`。
+- 契约累计 **52 个操作**（M1 31 + M2 资源公告 18 + 留言板 3），无待实现操作；`info.version` 由 `1.2.0` 升为 `1.3.0`。新增 `Message*` Schema（`MessageData`、`MessageCreateRequest`、`MessageDeleteData`、`MessagePageData` 及三个响应包装）与路径参数 `MessageIdPath`、标签“课程留言板（M2 已实现）”；不修改任何既有路径、字段或响应语义。
+- 新增 `V5__course_messages.sql`：`message` 表（`course_id`、`parent_id`、`author_id`、`content`、审计字段与时间），`CHECK` 约束内容去空白后非空且不超过 1000 字符；`UNIQUE(id, course_id)` 与复合外键 `(parent_id, course_id) → message(id, course_id)` 由数据库保证“回复必须属于同课程”；主留言删除时同课程回复级联删除。
+- 权限与范围：作者一律取自登录令牌，不信任前端 `authorId`（未声明字段忽略）；列表、发表、回复仅课程可见者（ADMIN、本课程教学团队、已选且 `PUBLISHED` 课程的学员），其他已登录用户统一 404 / 40401；删除允许作者本人、或按 `CourseAccessService.canManageCourse` 判定的课程负责人（`LEAD_TEACHER`）与 ADMIN；课程可见但非作者且无管理权限者返回 403 / 40301；留言不存在或课程不可见返回 404。仅支持一层回复（`parentId` 必须指向同课程主留言，回复本身不能再作为父留言，否则 400 / 40001）。分页 `total` 只统计主留言，主留言倒序、回复升序内嵌。
+- 明确不做：多级嵌套回复、审批、敏感词、点赞、附件、留言编辑、独立教师管理页；教师/管理员复用同一删除接口。学员端提供留言板 MVP 页面（课程下拉来自“我的已选课程”），路由/菜单由主智能体统一接入。学员资源区页面、文件转换/在线预览（1.3.4，王浩天）、公告栏学员前端（1.1.7，朱文清）仍不在本次范围，不得据 52 个接口宣称全组 M2 完成。
+- 回归校验：后端全量 **60 个测试通过**（新增 `MessageBoardIntegrationTest` 5 个，覆盖未登录、非选课、发布/回复/分页、作者删除、非作者越权、负责人/管理员管理、同课程父留言校验、跨课程/不存在、参数校验、数据库约束与级联；`InfrastructureIntegrationTest` 增补 1 个契约/运行时一致性用例）；`InfrastructureIntegrationTest` 断言运行时路径与契约 52 个 implemented 操作一致；前端 `type-check`、`build` 通过；`openapi-v1.yaml` 已通过 YAML 解析；本分支未重跑 Redocly。
+
 ## v1.2.0 — 2026-12-27（黄琦铮 M2 / 1.3.2 资源与公告新增）
 
 - 在 M1 31 个操作之上，新增黄琦铮分工的 **18 个 M2 操作**：课程资源 12 个（策略、列表、直传、详情、更新、删除、受保护下载；分片上传初始化、状态、分片、完成、取消）与课程公告 6 个（列表、创建、详情、更新、删除、置顶）。全部为 `x-implementation-status: implemented`。
@@ -55,3 +64,4 @@
 | 2026-12-26 | 朱家琦（1.3.3 测试与成绩） | v1.1.0（实现状态同步） | 17 个题库/组卷/测验/答卷/批改/发布/成绩查询操作改为 `implemented` | 后端 exam、grade、course 访问判定；前端学员测验与成绩、教师测验与批改页面 | 无契约结构变更；课程与选课、教师课程内容共 10 个操作仍待实现 |
 | 2026-12-27 | 黄琦铮（1.3.2 课程与选课） | v1.1.0（实现状态同步） | 10 个课程/章节/团队/选课操作改为 `implemented`，标签同步为“M1 已实现” | 后端 course、user 只读账号摘要；前端教师课程/题库页面；测试与文档 | 无契约结构变更；M1 契约 31/31 全部已实现，R04/M2 不包含在本版 |
 | 2026-12-27 | 黄琦铮（1.3.2 M2 资源与公告） | v1.2.0 | 新增资源/分片/公告 18 个操作及 `Resource*`、`Announcement*` Schema/参数 | 后端 resource、course 公告；V4 迁移；前端教师资源/公告页面；文档与测试 | 兼容新增；不修改 M1 路径，M2 其他分工仍不包含 |
+| 2026-12-31 | 陈宏宇（1.3.2 留言板 1.1.6） | v1.3.0 | 新增留言列表/发表/删除 3 个操作及 `Message*` Schema、`MessageIdPath`、留言板标签 | 后端 course 留言模块；V5 迁移；学员留言板页面；契约、文档与测试 | 兼容新增；不修改 M1 与 M2 资源/公告路径；不含多级回复/审批/敏感词/点赞/附件/独立教师管理页 |
