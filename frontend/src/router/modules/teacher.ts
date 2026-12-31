@@ -1,4 +1,14 @@
-import { Bell, Collection, Document, EditPen, Finished, FolderOpened, Memo, Tickets } from '@element-plus/icons-vue'
+import {
+  Bell,
+  ChatDotRound,
+  Collection,
+  Document,
+  EditPen,
+  Finished,
+  FolderOpened,
+  Memo,
+  Tickets,
+} from '@element-plus/icons-vue'
 import type { RoleRouteModule } from './types'
 
 export const teacherModule: RoleRouteModule = {
@@ -35,6 +45,12 @@ export const teacherModule: RoleRouteModule = {
       name: 'teacher-announcements',
       component: () => import('@/views/teacher/TeacherAnnouncementView.vue'),
       meta: { requiresAuth: true, roles: ['TEACHER'], title: '课程公告管理' },
+    },
+    {
+      path: '/teacher/messages',
+      name: 'teacher-messages',
+      component: () => import('@/views/teacher/TeacherMessageManagementView.vue'),
+      meta: { requiresAuth: true, roles: ['TEACHER'], title: '课程留言管理' },
     },
     {
       path: '/teacher/exams',
@@ -127,6 +143,15 @@ export const teacherModule: RoleRouteModule = {
       description: '发布课程公告、置顶与归档',
       status: 'available',
       routeName: 'teacher-announcements',
+    },
+    {
+      key: 'teacher-messages',
+      label: '留言管理',
+      order: 38,
+      icon: ChatDotRound,
+      description: '查看所授课程留言，删除无效或不当内容',
+      status: 'available',
+      routeName: 'teacher-messages',
     },
   ],
 }
