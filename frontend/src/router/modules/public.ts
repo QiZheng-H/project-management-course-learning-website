@@ -14,6 +14,12 @@ export const publicRoutes: RouteRecordRaw[] = [
     meta: { title: '登录' },
   },
   {
+    path: '/register',
+    name: 'register',
+    component: () => import('@/views/auth/RegisterView.vue'),
+    meta: { title: '注册' },
+  },
+  {
     path: '/403',
     name: 'forbidden',
     component: () => import('@/views/error/ForbiddenView.vue'),
