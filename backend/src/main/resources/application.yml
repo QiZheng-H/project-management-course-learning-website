@@ -34,6 +34,11 @@ spring:
   web:
     resources:
       add-mappings: true
+  servlet:
+    multipart:
+      # 资源服务限制单文件 50 MiB、分片 5 MiB；为普通 multipart 直传与分片请求留出协议开销余量。
+      max-file-size: ${SPM_MULTIPART_MAX_FILE_SIZE:60MB}
+      max-request-size: ${SPM_MULTIPART_MAX_REQUEST_SIZE:64MB}
 
 mybatis-plus:
   configuration:
@@ -63,8 +68,8 @@ management:
 info:
   app:
     name: SPM 在线学习平台后端
-    stage: M1 开发中
-    implementation: 已实现注册、登录、当前用户、管理员探针；其余 M1 契约待实现
+    stage: M2 1.3.2 资源与公告开发中
+    implementation: M1 31 个接口与 1.3.2 资源/公告 18 个 M2 接口已实现；其余 M2 分工另行接入
 
 app:
   security:

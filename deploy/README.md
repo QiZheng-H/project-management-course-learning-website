@@ -14,7 +14,7 @@
                    └─ /api/**  → Spring Boot :8080（反向代理）
                                    ├─ H2 2.x 嵌入式文件库（backend 容器内进程，无数据库容器、无端口）
                                    ├─ 宿主机 data/spm/ 挂载到 /var/lib/spm/data（H2 文件）
-                                   ├─ 宿主机 uploads/ 挂载到 /var/lib/spm/uploads（后续资源文件）
+                                   ├─ 宿主机 uploads/ 挂载到 /var/lib/spm/uploads（资源文件与分片/临时目录）
                                    └─ LibreOffice Headless（M2 再纳入镜像，Office 转 PDF）
 ```
 
@@ -50,7 +50,11 @@
 | `SPM_DB_PATH` | `./data/spm` | H2 文件库基路径（实际生成 `spm.mv.db`）；相对路径由后端按**仓库根目录**解析；生产建议绝对路径或挂载卷路径 |
 | `SPM_DB_USERNAME` | `spm_dev` | 本地 H2 连接账号，首次创建文件时生效，后续重启须保持一致 |
 | `SPM_DB_PASSWORD` | `dev-only-change-this-password` | 本地 H2 口令占位；生产必须由部署环境注入独立强口令，不写入仓库 |
-| `SPM_STORAGE_ROOT` | `./data/files` | M1/M2 本地文件存储预留目录，当前代码不执行上传；后续实现时使用并需备份 |
+| `SPM_STORAGE_ROOT` | `./data/files` | 资源文件与分片临时目录；容器中为 `/var/lib/spm/uploads`，不放在 Nginx 静态根下；须和 H2 一起备份 |
+| `SPM_STORAGE_MAX_FILE_SIZE_BYTES` | `52428800` | 应用层单文件字节上限（默认 50 MiB）；Q-01 未确认前为工程默认、可配置 |
+| `SPM_STORAGE_CHUNK_SIZE_BYTES` | `5242880` | 服务端分片大小（默认 5 MiB），前端从 `/resources/policy` 获取并按其上传 |
+| `SPM_STORAGE_ALLOWED_EXTENSIONS` | `.docx,.pptx,.md` | 扩展名白名单；旧 `.doc/.ppt` 待 Q-01 确认后再增加，未纳入默认值 |
+| `SPM_MULTIPART_MAX_FILE_SIZE` / `SPM_MULTIPART_MAX_REQUEST_SIZE` | `60MB` / `64MB` | Spring multipart 协议上限，须给 50 MiB 应用限制和协议封装留余量 |
 | `SPRING_PROFILES_ACTIVE` | `dev` | Compose 默认使用 `dev`（加载 V2 演示账号与 V3 演示课程/测验）；生产必须改为 `prod` 并另行初始化正式教师/管理员账号 |
 
 使用方式：
@@ -139,7 +143,7 @@ CONFIRM_RESTORE=YES ./deploy/restore.sh deploy/backups/spm-backup-YYYYMMDD-HHMMS
 
 - **未实测项**：当前开发机 Docker daemon 未启动，未执行 `docker build`、`docker compose up`、容器健康检查、HTTPS 握手、真实 `backup.sh`/`restore.sh` 演练；只做了 Compose 配置合并与 Shell 语法静态校验。执行 `config` 校验时需先存在 `deploy/.env`（可临时由 `.env.example` 复制，校验后删除）。Linux 服务器上的目录属主、端口占用、镜像拉取与证书路径需预部署时逐项验证。
 - **生产账号缺口**：`SPRING_PROFILES_ACTIVE=prod` 时不加载 V2/V3 演示种子，当前也没有正式教师/管理员初始化脚本；生产启用前需补充安全初始化流程，不能把默认演示口令用于公网。
-- **M2 依赖**：后端镜像当前只含 JRE 与 `curl`，不含 LibreOffice；资源上传/在线预览实现时再扩展镜像与持久化目录。
+- **M2 依赖**：后端镜像当前只含 JRE 与 `curl`，不含 LibreOffice；1.3.2 资源上传/分片/下载已使用 `uploads/` 持久化卷，文件转换/在线预览（1.3.4）仍待另行扩展镜像与缓存目录，当前未实现。
 - **安全约束**：HTTPS 仅在提供有效证书后启用；`.env`、`deploy/certs/`、`deploy/backups/` 均不入库，提交前用 `git status --ignored` 复核；日志不打印密码或完整令牌；Actuator 仅在后端内网访问且不展示健康明细。
 - **降级路径**：若部署机无法使用 Docker，经组会同意可降级为 Nginx + 可执行 JAR + 内嵌 H2 的裸机部署，应用架构与数据目录约定不变。
 

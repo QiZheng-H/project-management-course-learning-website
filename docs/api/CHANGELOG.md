@@ -2,6 +2,16 @@
 
 > 接口变更须提前 1 天公告并同步契约、前后端代码、测试与相关数据库迁移；破坏性变更升版本或在评审同意后替换。
 
+## v1.2.0 — 2026-12-27（黄琦铮 M2 / 1.3.2 资源与公告新增）
+
+- 在 M1 31 个操作之上，新增黄琦铮分工的 **18 个 M2 操作**：课程资源 12 个（策略、列表、直传、详情、更新、删除、受保护下载；分片上传初始化、状态、分片、完成、取消）与课程公告 6 个（列表、创建、详情、更新、删除、置顶）。全部为 `x-implementation-status: implemented`。
+- 契约累计 **49 个操作**（M1 31 + M2 黄琦铮 1.3.2 18），无待实现操作；`info.version` 由 `1.1.0` 升为 `1.2.0`。新增 `Resource*`、`Announcement*` Schema、四条路径参数；不修改任何既有路径、字段或响应语义。
+- 新增 `V4__resources_and_announcements.sql`：`resource`、`resource_upload_session`、`resource_upload_part`、`announcement` 四张表。资源内容按 SHA-256 存 `SPM_STORAGE_ROOT`，数据库保存相对 storage_key 与元数据；公告 `published_at` 与 `PUBLISHED` 状态由应用和 CHECK 双重约束。
+- 明确资源上传协议：应用默认 `.docx/.pptx/.md`、单文件 50 MiB、分片 5 MiB（Q-01 未回填前的工程默认值且可配置）；同一上传人相同指纹 init 复用 UPLOADING 会话并返回已有分片（断点续传），同 SHA/大小/扩展名已有 blob 时秒传；complete 全量校验大小/整体 SHA-256/内容后才创建 DRAFT 资源。资源/公告可见性继续由 `CourseAccessService` 统一判定；资源写操作为 `canTeach`，公告同理。
+- 明确不做：学员资源区页面、在线预览/文件转换（1.3.4，王浩天）、公告栏学员页面（1.1.7，朱文清）、留言板（1.1.6）。下载原文件是正常资源能力，不替代未来必须实现的在线预览；不得将本次 49 个接口表述为全组 M2 全部完成。
+- 合同澄清：仅 `GET /api/v1/resource-uploads...` 为分片上传会话独立前缀（避免 `/resources/{resourceId}/download` 与 `/resources/uploads/{uploadId}` 的路径模板歧义）；`PATCH /announcements/{id}/pin` 只改 pinned，不改变发布状态或 publishedAt；`DELETE` 为物理删除。
+- 回归校验：后端全量 **54 个测试通过**（新增 `ResourceM2IntegrationTest` 6、`AnnouncementM2IntegrationTest` 3）；前端 `type-check`、`build` 通过；Redocly CLI 2.94.0 `lint --extends=minimal` 无 warning/error；真实 Chrome 冒烟通过教师资源分片断点续传、发布/下载与公告置顶发布，并以 student01 验证已发布数据可见。
+
 ## 1.3.2 实现同步 — 2026-12-27（契约版本仍为 v1.1.0）
 
 - 将最后 10 个 `pending-m1` 操作更新为 `implemented`：课程与选课 4 个（分页浏览、查看详情、学员选课、我的选课）与教师课程内容 6 个（创建/编辑课程、章节增/改/删、全量更新教学团队）；所属标签同步改为“M1 已实现”。
@@ -44,3 +54,4 @@
 | 2026-12-26 | SPM-8 工程约定清理 | v1.1.0（修订稿，待追认） | 新增 `POST /api/v1/auth/register`；权限口径与 R11 边界说明；OpenAPI `info.version` 升到 1.1.0 | 认证/用户、前端角色路由与菜单、课程/测验成绩文档 | 兼容新增（不删除/不改既有 v1.0.0 操作）；注册已运行，其余 27 操作仍为待实现契约 |
 | 2026-12-26 | 朱家琦（1.3.3 测试与成绩） | v1.1.0（实现状态同步） | 17 个题库/组卷/测验/答卷/批改/发布/成绩查询操作改为 `implemented` | 后端 exam、grade、course 访问判定；前端学员测验与成绩、教师测验与批改页面 | 无契约结构变更；课程与选课、教师课程内容共 10 个操作仍待实现 |
 | 2026-12-27 | 黄琦铮（1.3.2 课程与选课） | v1.1.0（实现状态同步） | 10 个课程/章节/团队/选课操作改为 `implemented`，标签同步为“M1 已实现” | 后端 course、user 只读账号摘要；前端教师课程/题库页面；测试与文档 | 无契约结构变更；M1 契约 31/31 全部已实现，R04/M2 不包含在本版 |
+| 2026-12-27 | 黄琦铮（1.3.2 M2 资源与公告） | v1.2.0 | 新增资源/分片/公告 18 个操作及 `Resource*`、`Announcement*` Schema/参数 | 后端 resource、course 公告；V4 迁移；前端教师资源/公告页面；文档与测试 | 兼容新增；不修改 M1 路径，M2 其他分工仍不包含 |
