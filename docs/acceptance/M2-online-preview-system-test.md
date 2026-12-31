@@ -2,8 +2,8 @@
 
 - **日期**：2026-12-31
 - **负责人**：王浩天（主线集成与文档由当前会话统一完成）
-- **分支/PR**：`feat/1.3.4-resource-preview`，PR #17（已合并到 `main`）
-- **状态**：应用实现、自动化测试、真实 LibreOffice 转换与真实 HTTP 端到端已完成；真实浏览器交互自动化 E2E、Linux/Docker 容器内 LibreOffice 运行与生产验收签字仍待完成。
+- **分支/PR**：`feat/1.3.4-resource-preview`，PR #17（已合并到 `main`）；主线文档与最终回归同步见 PR #18
+- **状态**：应用实现、自动化测试、真实 LibreOffice 转换、真实 HTTP 端到端与真实浏览器三角色人工走查均已完成；按 [M2 本地收尾范围与验收口径](M2-local-scope-decision.md)，本项目不部署，自动化 E2E、Linux/Docker 运行与生产验收签字不作为本次本地收尾阻塞，也不表述为已完成。
 - **契约**：OpenAPI v1.4.0，累计 55 个操作（原 52 + 在线预览 3）。
 
 ## 1. 交付范围
@@ -71,16 +71,30 @@
 ## 5. 前端验证与安全用例
 
 - `cd frontend; npm run type-check`：exit 0。
-- `npm run build`：exit 0（约 16.43s），pdf.js 独立 chunk 约 365.12 kB、worker 本地打包、预览弹窗 chunk 约 141.03 kB；主线合并后再次执行构建通过（1566 个模块转换，产物包含新预览 chunk）。
+- `npm run build`：exit 0（约 16.43s），pdf.js 独立 chunk 约 365.12 kB、worker 本地打包、预览弹窗 chunk 约 141.03 kB；主线合并后再次执行构建通过（1566 个模块转换，产物包含新预览 chunk）；最终主线 `npm ci` 后再次通过（1650 个模块，约 12.6s）。
 - Markdown XSS 实测：在临时目录使用 jsdom + Node 22 直接运行 `frontend/src/utils/markdown.ts`，**32 个用例全部通过**；raw `<script>`、`<img onerror>`、`javascript:` 链接、`iframe`、`svg onload`、`style`、`data:` 图片、`form` 等均被转义/移除，正常标题/列表/表格/代码块/https 链接与图片保留（临时脚本未提交）。
 
-## 6. 已知限制与待验收项
+### 5.1 主线最终回归（2026-12-31）
+
+- `npm ci` 补齐锁定的预览依赖后，`npm run type-check` 与 `npm run build` 均通过（1650 个模块，构建约 12.6s）。
+- 修正 `docs/api/openapi-v1.yaml` 中 `ErrorResponse.code` 的枚举以包含 7 个预览错误码（40902/40903/42202/42203/42204/50301/50302）后，Redocly CLI 2.94.0 `lint --extends=minimal` 输出 `valid`，0 warning/error，退出码 0；`InfrastructureIntegrationTest`（6 个测试）单独重跑通过。
+- 最终 `main` 全量后端测试：**Tests run: 89, Failures: 0, Errors: 0, Skipped: 3**；15 个测试类中 86 个默认用例通过，3 个 `LibreOfficePreviewConverterRealTest` 可选用例跳过（此前开启 `SPM_REAL_LIBREOFFICE_TEST=true` 的 3 个真实转换用例已全部通过）。
+
+### 5.2 真实浏览器三角色人工走查（2026-12-31）
+
+- 环境：Windows 11 + Microsoft Edge 真实窗口，隔离临时 H2/存储与预览目录，后端 `localhost:8080`、前端 `localhost:5173`，本机 LibreOffice Portable 26.2.4.2；不触碰开发库 `data/`，走查后清理临时文件并停止进程。
+- 教师端：通过“资源管理”页面上传并发布三个合成样例（`spm_course_comprehensive.docx`、`course_preview_route.md`、`spm_course_deck.pptx`）。分别在真实预览弹窗验证：docx 显示第 1/3 页并翻到第 2/3 页，中文、表格排版正常；pptx 显示第 1/5 页中文封面；Markdown 标题、引用、表格正常渲染，原文中的 `<img onerror>` 与 `<script>` 以纯文本显示、未执行。
+- 学员端：课程资源页列出这 3 个已发布资源；打开 docx 预览成功（显示第 1/3 页，命中已生成缓存）。留言板可发表留言；教师端“留言管理”能看到该主留言，点击删除出现二次确认弹窗，确认后删除成功且列表归零。
+- 管理员端：工作台显示 4/4 能力已开放；依次打开“全部课程”“题库与组卷”“测验与成绩”“成绩查询”，页面角色标识为管理员端、显示 SPM-DEMO 的真实数据，成绩查询页为只读且无发布按钮。
+- 覆盖边界：这是人工交互走查，不是自动化 E2E；未逐项穷举所有错误分支、导入/批改等弹窗、移动端与不同视口。按本地收尾口径不再将自动化 E2E 列为待办。
+
+## 6. 已知限制与本地收尾边界
 
 1. 仅支持 `.docx/.pptx/.md`，不支持 `.doc/.ppt`，不声称全格式支持。
 2. 合法但无可见内容的 OOXML 可能由 LibreOffice 输出 1 页空白 PDF；结构校验无法区分“设计空白”与“意外空白”。空文件/损坏/伪装输入已前置拒绝。
 3. 任务状态在 JVM 内存、工作目录启动时清理，按单实例设计；多实例需独立 `work-root` 或后续引入外部任务表/对象存储。缓存清理为被动式（资源删除、同资源新键发布、启动清理 tmp/work），无容量 LRU；重启后按需重新转换。
 4. 超时/进程树清理在 Windows 已实测；Linux/macOS 的 `descendants()+destroyForcibly()` 路径未在对应系统实测。Windows 无法设置 POSIX 属主权限，依赖路径归一化、缓存键白名单与非 Web 目录。
 5. 真实转换依赖部署机的 LibreOffice 与中文字体；首次冷启动约十余秒，默认超时 60s；应同步锁定转换器版本并在升级 LO/字体后调整 `SPM_PREVIEW_CONVERTER_VERSION` 失效旧缓存。
-6. 前端 PDF 交互仅完成 type-check/build、真实接口验证与渲染工具单测，**未做真实浏览器自动化 E2E**；`403` 角色入口由既有鉴权测试覆盖，预览复用下载数据范围校验。
-7. 当前后端 Dockerfile 未安装 LibreOffice/中文字体，Compose 未挂载预览缓存/工作目录；容器内 Office 预览交付前需扩展镜像与部署配置并实测，Markdown 预览不依赖 LibreOffice。
-8. 本记录不替代教师/产品验收签字；Q-01 中旧格式与大小上限等产品口径仍以需求确认记录为准，未确认前使用工程默认值并明确标注。
+6. 前端 PDF 交互已完成 type-check/build、真实接口验证、渲染工具单测与真实浏览器人工走查；**未做真实浏览器自动化 E2E**，按 [M2 本地收尾范围与验收口径](M2-local-scope-decision.md) 不列为本次待办。`403` 角色入口由既有鉴权测试覆盖，预览复用下载数据范围校验。
+7. 当前后端 Dockerfile 未安装 LibreOffice/中文字体，Compose 未挂载预览缓存/工作目录；**本次本地收尾不交付部署**，Linux/Docker/容器内 Office 预览未实测，保留为已知限制；如未来恢复部署计划，需扩展镜像与部署配置并实测（Markdown 预览不依赖 LibreOffice）。
+8. 本记录不替代教师/产品验收签字；Q-01 中旧格式与大小上限等产品口径历史记录未确认，本次本地范围按 [M2 本地收尾范围与验收口径](M2-local-scope-decision.md) 使用工程默认值并明确标注，不表示教师或组会已追认。
