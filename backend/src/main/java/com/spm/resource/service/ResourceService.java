@@ -11,6 +11,7 @@ import com.spm.resource.dto.ResourceDtos.ResourceData;
 import com.spm.resource.dto.ResourceDtos.ResourceDeleteData;
 import com.spm.resource.dto.ResourceDtos.ResourcePolicyData;
 import com.spm.resource.dto.ResourceDtos.ResourceUpdateRequest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,12 +43,14 @@ public class ResourceService {
     private final JdbcTemplate jdbcTemplate;
     private final CourseAccessService courseAccessService;
     private final ResourceFileStore fileStore;
+    private final ApplicationEventPublisher eventPublisher;
 
     public ResourceService(JdbcTemplate jdbcTemplate, CourseAccessService courseAccessService,
-                           ResourceFileStore fileStore) {
+                           ResourceFileStore fileStore, ApplicationEventPublisher eventPublisher) {
         this.jdbcTemplate = jdbcTemplate;
         this.courseAccessService = courseAccessService;
         this.fileStore = fileStore;
+        this.eventPublisher = eventPublisher;
     }
 
     public ResourcePolicyData getPolicy() {
@@ -138,11 +141,25 @@ public class ResourceService {
         if (remaining == null || remaining == 0) {
             fileStore.deleteStorageKeyIfExists(row.storageKey());
         }
+        eventPublisher.publishEvent(new ResourceDeletedEvent(resourceId));
         return new ResourceDeleteData(resourceId, true);
     }
 
     public ResourceDownload openDownload(UserPrincipal principal, long resourceId) {
         ResourceRow row = requireVisibleResource(principal, resourceId);
+        return new ResourceDownload(toData(row), resolveAvailableFile(row));
+    }
+
+    /**
+     * 在线预览入口：复用与下载完全一致的可见性/权限判定，并确认源文件仍完整可用。
+     * 预览服务只依赖该入口获取源文件，不复制任何访问控制逻辑。
+     */
+    public PreviewSource openPreviewSource(UserPrincipal principal, long resourceId) {
+        ResourceRow row = requireVisibleResource(principal, resourceId);
+        return new PreviewSource(toData(row), resolveAvailableFile(row));
+    }
+
+    private Path resolveAvailableFile(ResourceRow row) {
         Path path = fileStore.resolveStorageKey(row.storageKey());
         try {
             if (!Files.isRegularFile(path) || Files.size(path) != row.fileSize()) {
@@ -151,7 +168,7 @@ public class ResourceService {
         } catch (IOException exception) {
             throw new IllegalStateException("无法读取资源文件", exception);
         }
-        return new ResourceDownload(toData(row), path);
+        return path;
     }
 
     /**
@@ -316,6 +333,12 @@ public class ResourceService {
     }
 
     public record ResourceDownload(ResourceData resource, Path path) {
+    }
+
+    /**
+     * 预览源文件：资源元数据 + 已通过可见性校验且大小一致的存储文件路径。
+     */
+    public record PreviewSource(ResourceData resource, Path path) {
     }
 
     private record ResourceRow(

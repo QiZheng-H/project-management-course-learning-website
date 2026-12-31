@@ -90,7 +90,9 @@ class InfrastructureIntegrationTest {
 
         assertThat(implementedContractPaths).contains(
                 "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/me",
-                "/api/v1/messages", "/api/v1/messages/{messageId}");
+                "/api/v1/messages", "/api/v1/messages/{messageId}",
+                "/api/v1/resources/{resourceId}/preview",
+                "/api/v1/resources/{resourceId}/preview/content");
         assertThat(runtimePaths).containsExactlyInAnyOrderElementsOf(implementedContractPaths);
         assertThat(runtimePaths).noneMatch(path -> path.startsWith("/api/v1/test-support"));
     }
@@ -102,12 +104,14 @@ class InfrastructureIntegrationTest {
         long implementedCount = lines.stream()
                 .filter(line -> line.matches("^\\s+x-implementation-status:\\s*implemented\\s*$"))
                 .count();
-        // M1 31 个 + M2 资源/公告 18 个 + M2 留言板 3 个 = 52 个已实现操作，契约不得残留未实现操作。
-        assertThat(operationCount).isEqualTo(52);
-        assertThat(implementedCount).isEqualTo(52);
+        // M1 31 个 + M2 资源/公告 18 个 + M2 留言板 3 个 + 1.3.4 在线预览 3 个 = 55 个已实现操作，契约不得残留未实现操作。
+        assertThat(operationCount).isEqualTo(55);
+        assertThat(implementedCount).isEqualTo(55);
         assertThat(lines).noneMatch(line -> line.matches("^\\s+x-implementation-status:\\s*pending.*$"));
         assertThat(lines).anyMatch(line -> line.trim().equals("/api/v1/messages:"));
         assertThat(lines).anyMatch(line -> line.trim().equals("/api/v1/messages/{messageId}:"));
+        assertThat(lines).anyMatch(line -> line.trim().equals("/api/v1/resources/{resourceId}/preview:"));
+        assertThat(lines).anyMatch(line -> line.trim().equals("/api/v1/resources/{resourceId}/preview/content:"));
     }
 
     private List<String> contractLines() throws IOException {

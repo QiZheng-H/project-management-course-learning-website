@@ -10,8 +10,10 @@ import {
   Refresh,
   Search,
   UploadFilled,
+  View,
 } from '@element-plus/icons-vue'
 import ExamShell from '@/components/exam/ExamShell.vue'
+import ResourcePreviewDialog from '@/components/preview/ResourcePreviewDialog.vue'
 import { listCoursesApi } from '@/api/course'
 import {
   cancelResourceUploadApi,
@@ -49,6 +51,8 @@ const page = ref(1)
 const pageSize = ref(10)
 const total = ref(0)
 const downloadingId = ref<number | null>(null)
+const previewVisible = ref(false)
+const previewResource = ref<ResourceData | null>(null)
 
 const uploadVisible = ref(false)
 const uploading = ref(false)
@@ -460,6 +464,11 @@ async function downloadResource(resource: ResourceData): Promise<void> {
   }
 }
 
+function openPreview(resource: ResourceData): void {
+  previewResource.value = resource
+  previewVisible.value = true
+}
+
 onMounted(async () => {
   await loadPolicy()
   await loadCourses()
@@ -470,7 +479,7 @@ onMounted(async () => {
   <ExamShell
     role-label="教师"
     title="资源与公告管理 · 课程资源"
-    subtitle="维护课程资源元数据、直传/分片上传、断点续传与发布状态；文件内容只经受权接口下载。"
+    subtitle="维护课程资源元数据、直传/分片上传、断点续传与发布状态；支持在线预览（docx/pptx/md）与下载原文件。"
     back-to="/teacher"
     eyebrow="SPM · 课程资源"
     :icon="FolderOpened"
@@ -572,9 +581,10 @@ onMounted(async () => {
         <el-table-column label="更新时间" min-width="165">
           <template #default="{ row }">{{ formatDate(row.updatedAt) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="280" fixed="right">
+        <el-table-column label="操作" width="336" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" size="small" :icon="EditPen" @click="openEditDialog(row)">编辑</el-button>
+            <el-button link type="primary" size="small" :icon="View" @click="openPreview(row)">预览</el-button>
             <el-button
               link
               type="primary"
@@ -715,6 +725,14 @@ onMounted(async () => {
         <el-button type="primary" :loading="editSaving" @click="saveResourceEdit">保存</el-button>
       </template>
     </el-dialog>
+
+    <ResourcePreviewDialog
+      v-model="previewVisible"
+      :resource="previewResource"
+      :downloading="previewResource !== null && downloadingId === previewResource.id"
+      :download-disabled="downloadingId !== null && downloadingId !== previewResource?.id"
+      @download="downloadResource"
+    />
   </ExamShell>
 </template>
 

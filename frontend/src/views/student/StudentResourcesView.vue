@@ -8,8 +8,10 @@ import {
   Refresh,
   RefreshLeft,
   Search,
+  View,
 } from '@element-plus/icons-vue'
 import ExamShell from '@/components/exam/ExamShell.vue'
+import ResourcePreviewDialog from '@/components/preview/ResourcePreviewDialog.vue'
 import { listMyEnrollmentsApi } from '@/api/course'
 import { downloadResourceApi, listResourcesApi } from '@/api/resource'
 import type { CourseSummary, EnrollmentData } from '@/types/course'
@@ -31,6 +33,8 @@ const pageSize = ref(10)
 const total = ref(0)
 const downloadingId = ref<number | null>(null)
 const downloadError = ref('')
+const previewVisible = ref(false)
+const previewResource = ref<ResourceData | null>(null)
 
 let listSeq = 0
 
@@ -260,6 +264,11 @@ async function downloadResource(resource: ResourceData): Promise<void> {
   }
 }
 
+function openPreview(resource: ResourceData): void {
+  previewResource.value = resource
+  previewVisible.value = true
+}
+
 onMounted(() => {
   void loadCourses()
 })
@@ -269,7 +278,7 @@ onMounted(() => {
   <ExamShell
     role-label="学员"
     title="课程资源"
-    subtitle="查看已选课程中已发布的资源，并下载原文件；仅展示已发布资源，不提供在线预览。"
+    subtitle="查看已选课程中已发布的资源，支持在线预览（docx/pptx/md）与下载原文件；仅展示已发布资源。"
     back-to="/student"
     eyebrow="SPM · 课程资源"
     :icon="FolderOpened"
@@ -330,7 +339,7 @@ onMounted(() => {
         <div>
           <h2>已发布资源</h2>
           <span class="exam-muted">
-            仅展示教师已发布的资源，按最近更新时间倒序；文件内容仅通过“下载原文件”获取，不提供在线预览。
+            仅展示教师已发布的资源，按最近更新时间倒序；点击“预览”可在线查看（docx/pptx 转 PDF 按页渲染，Markdown 安全渲染），也可下载原文件。
           </span>
         </div>
       </div>
@@ -396,10 +405,17 @@ onMounted(() => {
         <el-table-column label="最近更新" min-width="170">
           <template #default="{ row }">{{ formatDate(row.updatedAt) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="146" fixed="right" align="center">
+        <el-table-column label="操作" width="224" fixed="right" align="center">
           <template #default="{ row }">
             <el-button
               type="primary"
+              size="small"
+              :icon="View"
+              @click="openPreview(row)"
+            >
+              预览
+            </el-button>
+            <el-button
               plain
               size="small"
               :icon="Download"
@@ -439,6 +455,13 @@ onMounted(() => {
       </div>
     </section>
   </ExamShell>
+  <ResourcePreviewDialog
+    v-model="previewVisible"
+    :resource="previewResource"
+    :downloading="previewResource !== null && downloadingId === previewResource.id"
+    :download-disabled="downloadingId !== null && downloadingId !== previewResource?.id"
+    @download="downloadResource"
+  />
 </template>
 
 <style scoped>
