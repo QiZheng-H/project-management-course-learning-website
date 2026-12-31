@@ -6,19 +6,18 @@ info:
     SPM-8 项目 M1 P0 接口契约 v1，依据《SPM-8 需求确认记录》v1.1 修订稿与《SPM-8 项目启动会纪要暨技术路线决议》v1.3 修订稿编制（两文档均待组会追认；已发布基线为需求确认记录 v1.0、启动会决议 v1.2）。
 
     ## 实现状态（必须与代码一致）
-    - **已实现（21 个）**：认证与账户 4 个（`POST /api/v1/auth/register` 公开学员自助注册、`POST /api/v1/auth/login`、`GET /api/v1/auth/me`、管理员权限探针 `GET /api/v1/auth/admin/access-check`）；1.3.3 在线测验与成绩模块 17 个（题库与组卷 7 个、在线测验与答卷 5 个、教师批改与成绩发布 4 个、学员成绩查询 1 个）。
-      当前运行中的 Swagger 展示上述已注册业务接口；Actuator 健康检查 `GET /actuator/health` 已实现但不属于 `/api/v1` 业务契约层，返回 `{"status":"UP"}`，不套用业务统一响应体。
-    - **M1 待实现（10 个）**：课程与选课 4 个、教师课程内容 6 个，仍带 `x-implementation-status: pending-m1`，所属标签含“M1 待实现”。它们只是冻结的接口契约，**当前不可调用，不应被前端当作已上线接口**。
+    - **已实现（31 个）**：认证与账户 4 个（`POST /api/v1/auth/register` 公开学员自助注册、`POST /api/v1/auth/login`、`GET /api/v1/auth/me`、管理员权限探针 `GET /api/v1/auth/admin/access-check`）；1.3.2 课程与选课 4 个（分页浏览、课程详情、选课、我的选课）与教师课程内容 6 个（课程创建/编辑、章节新增/编辑/删除、教学团队全量更新）；1.3.3 在线测验与成绩模块 17 个（题库与组卷 7 个、在线测验与答卷 5 个、教师批改与成绩发布 4 个、学员成绩查询 1 个）。
+      当前 M1 契约全部 31 个操作均已实现（`x-implementation-status: implemented`），运行中的 SpringDoc/Swagger 展示全部已注册业务接口；Actuator 健康检查 `GET /actuator/health` 已实现但不属于 `/api/v1` 业务契约层，返回 `{"status":"UP"}`，不套用业务统一响应体。
     - 本契约不包含期末成绩、加权总评、预警、资源上传、文件转换或在线预览接口；R04 与 M2 能力另行补充版本。
 
     ## 角色与数据范围（M1 执行口径，待课程方最终确认）
     - `ADMIN` 为平台管理员，可管理全部课程及其题库、试卷、测验与成绩，不另设“课程授权给管理员”的配置。
-    - `TEACHER` 仅可管理自己所属教学团队课程下的内容、试卷、测验与成绩；非本课程教师访问本团队不可见资源按 404 处理，不泄露课程内部数据；可见资源上的负责人级操作权限不足按 403（B-05 提案口径，待课程/测试模块评审）。
+    - `TEACHER` 仅可管理自己所属教学团队课程下的内容、试卷、测验与成绩；非本课程教师访问本团队不可见资源按 404 处理，不泄露课程内部数据；可见资源上的负责人级操作权限不足按 403（B-05 已落地，由课程模块 `CourseAccessService` 统一判定）。
     - `STUDENT` 仅可浏览可见课程、选课、作答本人答卷与查询本人已发布的在线小测验成绩。
     - 学员账号由公开注册接口创建且只能获得 `STUDENT` 角色；教师与管理员账号由初始化数据或管理员运维流程创建，不提供公开自助注册。
 
     ## 统一约定
-    - 除注册、登录与健康检查外，所有接口都要求 `Authorization: Bearer <JWT>`。未登录、过期或无效令牌返回 HTTP 401；已登录但角色入口不符，或在可见资源上权限不足返回 HTTP 403；资源不存在或按数据范围不可见返回 HTTP 404（详见各操作 `x-required-roles` 与说明；B-05 统一口径提案待评审）。
+    - 除注册、登录与健康检查外，所有接口都要求 `Authorization: Bearer <JWT>`。未登录、过期或无效令牌返回 HTTP 401；已登录但角色入口不符，或在可见资源上权限不足返回 HTTP 403；资源不存在或按数据范围不可见返回 HTTP 404（详见各操作 `x-required-roles` 与说明；B-05 统一口径已由课程模块实现）。
     - HTTP 状态码表达错误类别，同时响应体仍为统一结构：`{"code": 0, "message": "success", "data": {...}}`。失败时 `data` 为 `null`、`code` 为非零业务码、`message` 为安全的用户提示，绝不返回堆栈、SQL 或内部异常文本。
     - 列表统一分页：`data = {records, total, page, size}`；`page` 从 1 开始，`size` 默认 10、最大 100。`total` 为满足条件的总记录数。
     - 时间使用 `Asia/Shanghai`（UTC+8）的 ISO 8601 日期时间字符串，例如 `2026-12-17T15:30:00+08:00`。数据库时间列为 `TIMESTAMP`，接口不得传本地时区不清楚的无偏移字符串。
@@ -41,7 +40,7 @@ info:
     | 42201 | 422 | 业务规则校验失败（比例无解、题目/分值不满足约束、试卷或测验不可操作等） |
     | 50001 | 500 | 系统异常（仅返回通用提示，详情只记录在服务端日志） |
 
-    > 除登录失败固定为 `40102` 外，401 通常为 `40101`；详细错误以实际 `code` 为准。M1 待实现接口的扩展错误码在编码实现时必须同步更新本表与后端枚举。
+    > 除登录失败固定为 `40102` 外，401 通常为 `40101`；详细错误以实际 `code` 为准。M1 已实现接口未新增扩展业务错误码，统一复用上述通用码。
   x-contract-baseline: M1 P0 v1
 servers:
   - url: /
@@ -51,10 +50,10 @@ security:
 tags:
   - name: 认证与账户（已实现）
     description: 已实现并注册的学员自助注册、登录、当前用户与管理员方法级权限探针。
-  - name: 课程与选课（M1 待实现）
-    description: M1 待实现：课程浏览、选课与我的选课。当前代码未注册这些路径。
-  - name: 教师课程内容（M1 待实现）
-    description: M1 待实现：教师创建/编辑课程、维护章节与教学团队。当前代码未注册这些路径。
+  - name: 课程与选课（M1 已实现）
+    description: 已实现：课程浏览、课程详情、学员选课与我的选课；可见范围由 CourseAccessService 判定。
+  - name: 教师课程内容（M1 已实现）
+    description: 已实现：教师创建/编辑课程、维护 Markdown 章节树与全量替换教学团队；负责人级操作与 ADMIN 全课程范围已落地。
   - name: 题库与组卷（M1 已实现）
     description: 已实现：教师维护题库、按 .xlsx 模板批量导入并逐行校验、按比例约束组卷并固化快照；课程归属按 CourseAccessService 判定。
   - name: 在线测验与答卷（M1 已实现）
@@ -221,10 +220,10 @@ paths:
     get:
       operationId: listCourses
       tags:
-        - 课程与选课（M1 待实现）
-      x-implementation-status: pending-m1
+        - 课程与选课（M1 已实现）
+      x-implementation-status: implemented
       summary: 分页浏览课程
-      description: M1 待实现。学员只看到已选/可选的已发布课程；教师只看到自己教学团队所属课程；管理员可查看全部。关键字匹配课程标题或课程编码。
+      description: 已实现。学员只看到已选/可选的已发布课程；教师只看到自己教学团队所属课程；管理员可查看全部。关键字匹配课程标题或课程编码。
       x-required-roles: [STUDENT, TEACHER, ADMIN]
       parameters:
         - name: keyword
@@ -252,10 +251,10 @@ paths:
     post:
       operationId: createCourse
       tags:
-        - 教师课程内容（M1 待实现）
-      x-implementation-status: pending-m1
+        - 教师课程内容（M1 已实现）
+      x-implementation-status: implemented
       summary: 创建课程草稿
-      description: M1 待实现。教师或管理员创建 `DRAFT` 状态课程；课程编码全局唯一。创建教师由服务端记为教学团队负责人。
+      description: 已实现。教师或管理员创建 `DRAFT` 状态课程；课程编码全局唯一。创建教师由服务端记为教学团队负责人。
       x-required-roles: [TEACHER, ADMIN]
       requestBody:
         required: true
@@ -286,10 +285,10 @@ paths:
     get:
       operationId: getCourse
       tags:
-        - 课程与选课（M1 待实现）
-      x-implementation-status: pending-m1
+        - 课程与选课（M1 已实现）
+      x-implementation-status: implemented
       summary: 查看课程详情
-      description: M1 待实现。返回课程介绍、章节与教学团队；学员仅能查看已发布且可见的课程，未发布课程按 404 处理。
+      description: 已实现。返回课程介绍、章节与教学团队；学员仅能查看已发布且可见的课程，未发布课程按 404 处理。
       x-required-roles: [STUDENT, TEACHER, ADMIN]
       responses:
         '200':
@@ -307,10 +306,10 @@ paths:
     put:
       operationId: updateCourse
       tags:
-        - 教师课程内容（M1 待实现）
-      x-implementation-status: pending-m1
+        - 教师课程内容（M1 已实现）
+      x-implementation-status: implemented
       summary: 编辑课程基本信息与发布状态
-      description: M1 待实现。仅课程负责人（LEAD_TEACHER）或 ADMIN 可操作；教师不得越权编辑其他教师课程，ADMIN 可管理全部课程。
+      description: 已实现。仅课程负责人（LEAD_TEACHER）或 ADMIN 可操作；教师不得越权编辑其他教师课程，ADMIN 可管理全部课程。
       x-required-roles: [TEACHER, ADMIN]
       requestBody:
         required: true
@@ -345,10 +344,10 @@ paths:
     post:
       operationId: createChapter
       tags:
-        - 教师课程内容（M1 待实现）
-      x-implementation-status: pending-m1
+        - 教师课程内容（M1 已实现）
+      x-implementation-status: implemented
       summary: 新增课程章节
-      description: M1 待实现。`parentId` 为空表示顶层章节；父章节必须属于同一课程且不能形成环。`content` 为 Markdown 源文。
+      description: 已实现。`parentId` 为空表示顶层章节；父章节必须属于同一课程且不能形成环。`content` 为 Markdown 源文。
       x-required-roles: [TEACHER, ADMIN]
       requestBody:
         required: true
@@ -384,10 +383,10 @@ paths:
     put:
       operationId: updateChapter
       tags:
-        - 教师课程内容（M1 待实现）
-      x-implementation-status: pending-m1
+        - 教师课程内容（M1 已实现）
+      x-implementation-status: implemented
       summary: 编辑课程章节
-      description: M1 待实现。全量更新标题、父章节、Markdown 内容、排序与发布状态；不能把章节设为自身后代。
+      description: 已实现。全量更新标题、父章节、Markdown 内容、排序与发布状态；不能把章节设为自身后代。
       x-required-roles: [TEACHER, ADMIN]
       requestBody:
         required: true
@@ -419,10 +418,10 @@ paths:
     delete:
       operationId: deleteChapter
       tags:
-        - 教师课程内容（M1 待实现）
-      x-implementation-status: pending-m1
+        - 教师课程内容（M1 已实现）
+      x-implementation-status: implemented
       summary: 删除课程章节
-      description: M1 待实现。删除章节及其后代子树；若章节已有业务引用或状态不允许则返回 409。
+      description: 已实现。删除章节及其后代子树；为保证已发布内容不静默消失，子树中任一章节为 PUBLISHED 时返回 409，先调整为 DRAFT 后再删除。
       x-required-roles: [TEACHER, ADMIN]
       responses:
         '200':
@@ -447,10 +446,10 @@ paths:
     put:
       operationId: updateTeachingTeam
       tags:
-        - 教师课程内容（M1 待实现）
-      x-implementation-status: pending-m1
+        - 教师课程内容（M1 已实现）
+      x-implementation-status: implemented
       summary: 更新课程教学团队
-      description: M1 待实现。按传入成员列表全量替换教学团队；成员必须是启用的 TEACHER 账号，且至少包含一名 `LEAD_TEACHER`。仅现负责人或 ADMIN 可操作；ADMIN 可管理全部课程。
+      description: 已实现。按传入成员列表全量替换教学团队；成员必须是启用的 TEACHER 账号，且至少包含一名 `LEAD_TEACHER`。仅现负责人或 ADMIN 可操作；ADMIN 可管理全部课程。
       x-required-roles: [TEACHER, ADMIN]
       requestBody:
         required: true
@@ -483,10 +482,10 @@ paths:
     post:
       operationId: createEnrollment
       tags:
-        - 课程与选课（M1 待实现）
-      x-implementation-status: pending-m1
+        - 课程与选课（M1 已实现）
+      x-implementation-status: implemented
       summary: 学员选课
-      description: M1 待实现。仅 STUDENT 可为自己的账号选择已发布课程；同一学员同一课程重复选课返回 409 / 40901。退选课已裁剪，不提供退选接口。
+      description: 已实现。仅 STUDENT 可为自己的账号选择已发布课程；同一学员同一课程重复选课返回 409 / 40901。退选课已裁剪，不提供退选接口。
       x-required-roles: [STUDENT]
       requestBody:
         required: true
@@ -519,10 +518,10 @@ paths:
     get:
       operationId: listMyEnrollments
       tags:
-        - 课程与选课（M1 待实现）
-      x-implementation-status: pending-m1
+        - 课程与选课（M1 已实现）
+      x-implementation-status: implemented
       summary: 查询我的选课
-      description: M1 待实现。仅返回当前登录学员本人的有效选课，按选课时间倒序；不接受通过查询参数指定其他学员。
+      description: 已实现。仅返回当前登录学员本人的有效选课，按选课时间倒序；不接受通过查询参数指定其他学员。
       x-required-roles: [STUDENT]
       parameters:
         - $ref: '#/components/parameters/PageParam'

@@ -14,7 +14,7 @@
 |:---|:---|:---|:---|
 | 公共底座 | 王浩天 | `backend/src/main/java/com/spm/SpmApplication.java`、`config/`、`common/`、`application*.yml`、`db/migration/`、根 `pom.xml` | 其他成员提 PR/issue，不并行直接改公共文件 |
 | 用户与权限 1.3.1 | 王浩天 | `auth/`、`user/`、`sys_user*` 表 | 注册已落地，其余用户管理按 M1 任务排期 |
-| 课程与资源 1.3.2 | 黄琦铮 | `course/`、`resource/`、`course*` 表 | 对外提供 `CourseAccessService`（见下文） |
+| 课程与资源 1.3.2 | 黄琦铮 | `course/`、`resource/`、`course*` 表 | 对外提供 `CourseAccessService` 与课程/章节/团队/选课 M1 接口（见下文）；资源 M2 |
 | 测试与成绩 1.3.3 | 朱家琦 | `exam/`、`grade/`、`question*`、`paper*`、`exam*`、`attempt*`、`grade*` 表 | 只调用课程模块 Service 判断归属 |
 | 文件转换与预览 1.3.4 | 王浩天 | `preview/`（M2） | 不进入 M1 契约和表结构 |
 | 前端外壳与角色路由 | 建议王浩天（组会指定） | `frontend/src/layouts/WorkbenchLayout.vue`、`frontend/src/router/index.ts`、`frontend/src/router/modules/types.ts`、`frontend/src/router/modules/index.ts`、`frontend/src/config/menu.ts` | 各角色/业务域只改自己的模块文件，不改外壳 |
@@ -48,7 +48,9 @@
 
 ## 6. 跨模块接口
 
-1.3.3 业务服务不直接查 `course`/`course_teaching_team`/`course_enrollment`。课程模块对外提供只读 `CourseAccessService`（接口与初始实现位于 `com.spm.course.service`），供 1.3.3 的题库、组卷、测验、批改、成绩发布前校验；1.3.3 另增补 `courseTitle(Long)` 用于成绩列表展示课程名。语义与错误口径见 [跨模块接口提案](cross-module-course-access.md)；初始实现待黄琦铮（1.3.2）评审确认，正式课程模块可替换实现但保持接口语义。
+1.3.3 业务服务不直接查 `course`/`course_teaching_team`/`course_enrollment`。课程模块对外提供只读 `CourseAccessService`（接口与最终实现位于 `com.spm.course.service`），供 1.3.3 的题库、组卷、测验、批改、成绩发布前校验；1.3.3 增补的 `courseTitle(Long)` 只读方法用于成绩列表展示课程名，课程模块已确认并保留。语义与错误口径见 [跨模块接口说明与提案留档](cross-module-course-access.md)；2026-12-27 课程模块补齐完整访问矩阵测试，1.3.3 既有调用与测试保持通过。
+
+课程模块需要校验教学团队成员/展示姓名时，反向调用用户模块 `UserAccountService.findAccountsByIds` 获取 `UserAccountLookup` 只读摘要（不含密码哈希）；课程模块不直读 `sys_user*` 表。这是对“跨模块只读走 Service”的一次对向落地，1.3.1 如提供更完整用户目录接口可保持该抽象不变。
 
 ## 7. 事务、幂等与并发
 
@@ -64,7 +66,7 @@
   - OpenAPI：`npx --yes @redocly/cli@2.94.0 lint --extends=minimal docs/api/openapi-v1.yaml`
   - 前端：`cd frontend; npm run type-check; npm run build`
   - 迁移：只改 `V4+`，禁止编辑 V1/V2/V3。
-- DoD：代码合并、编译/测试/类型检查通过、契约/迁移/README 同步、至少 1 人评审、实际人时已记录。当前后端全量测试 38 个通过（含 1.3.3 的 5 个集成用例，见[系统测试记录](../acceptance/M1-exam-grade-system-test.md)）。
+- DoD：代码合并、编译/测试/类型检查通过、契约/迁移/README 同步、至少 1 人评审、实际人时已记录。当前后端全量测试 45 个通过（含 1.3.2 的 7 个课程集成用例与 1.3.3 的 5 个集成用例，见[课程系统测试记录](../acceptance/M1-course-system-test.md)与[成绩系统测试记录](../acceptance/M1-exam-grade-system-test.md)）。
 
 ## 9. 分支、接口变更与合并
 
@@ -81,6 +83,6 @@
 
 - C-01～C-05 / Q-01～Q-05 产品口径（预览旧格式与上限、题型/补考/时长、组卷比例、导入模板/评分精度、小测成绩是否需统计导出/外部导入）：由朱文清与教师确认后回填需求确认记录；未确认前按现有契约默认值/已确认边界实现，不擅自加功能。
 - B-04 共享外壳维护人：本 PR 暂按建议王浩天登记，待组会确认。
-- B-05 `CourseAccessService` 接口：本 PR 提供提案，待黄琦铮、朱家琦评审后在对应业务 PR 落地。
+- B-05 `CourseAccessService` 接口：课程模块已在 2026-12-27 补齐最终实现、`courseTitle` 只读增补与访问矩阵回归；剩余仅在组会/互评中由朱家琦确认接口调用结果，技术实现不再阻塞。
 - B-01 密码/展示名规则：本 PR 写入契约并实现（8-64 可见 ASCII、至少字母+数字、无空白；展示名去空白后 1-100 字符），需产品/教师追认。
 - 管理员全课程范围（B-07）已在契约写为规则，属于组内口径，仍需组会追认；如需“被授权管理员”另立授权模型。

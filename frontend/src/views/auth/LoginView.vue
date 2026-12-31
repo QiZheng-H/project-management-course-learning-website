@@ -41,7 +41,7 @@ const foundations = [
   },
   {
     title: '阶段边界清晰',
-    description: '当前只交付可运行骨架，业务工作台如实标注为待实现。',
+    description: '课程、题库、测验与成绩等 M1 能力已分角色开放；未开放项如实标注。',
   },
 ]
 
@@ -116,7 +116,7 @@ async function handleSubmit(): Promise<void> {
       </div>
 
       <footer class="showcase__footer">
-        <span>D1—D3 技术奠基 · 可运行骨架</span>
+        <span>SPM-8 · M1 功能迭代</span>
         <span>BUILD 0.1.0</span>
       </footer>
     </section>
@@ -196,7 +196,7 @@ async function handleSubmit(): Promise<void> {
 
         <div class="login-hint">
           <el-icon :size="16"><InfoFilled /></el-icon>
-          <p>演示账号与启动方式见仓库 README。当前阶段仅开放登录与身份校验，业务功能尚未实现。</p>
+          <p>演示账号与启动方式见仓库 README。登录后按角色显示已开放的业务菜单。</p>
         </div>
 
         <footer class="login-card__footer">
