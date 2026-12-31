@@ -65,7 +65,8 @@ class InfrastructureIntegrationTest {
         assertThat(applied).isNotEmpty();
         assertThat(applied).allMatch(info -> info.getState() == MigrationState.SUCCESS);
         assertThat(applied.stream().map(info -> info.getScript()).toList())
-                .contains("V1__init.sql", "V2__dev_seed.sql");
+                .contains("V1__init.sql", "V2__dev_seed.sql",
+                        "V4__resources_and_announcements.sql", "V5__course_messages.sql");
     }
 
     @Test
@@ -88,9 +89,33 @@ class InfrastructureIntegrationTest {
         Set<String> implementedContractPaths = implementedPathsFromContract();
 
         assertThat(implementedContractPaths).contains(
-                "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/me");
+                "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/me",
+                "/api/v1/messages", "/api/v1/messages/{messageId}");
         assertThat(runtimePaths).containsExactlyInAnyOrderElementsOf(implementedContractPaths);
         assertThat(runtimePaths).noneMatch(path -> path.startsWith("/api/v1/test-support"));
+    }
+
+    @Test
+    void contractDeclaresAllImplementedOperationsIncludingMessageBoard() throws Exception {
+        List<String> lines = contractLines();
+        long operationCount = lines.stream().filter(line -> line.matches("^\\s+operationId:\\s*\\S+\\s*$")).count();
+        long implementedCount = lines.stream()
+                .filter(line -> line.matches("^\\s+x-implementation-status:\\s*implemented\\s*$"))
+                .count();
+        // M1 31 个 + M2 资源/公告 18 个 + M2 留言板 3 个 = 52 个已实现操作，契约不得残留未实现操作。
+        assertThat(operationCount).isEqualTo(52);
+        assertThat(implementedCount).isEqualTo(52);
+        assertThat(lines).noneMatch(line -> line.matches("^\\s+x-implementation-status:\\s*pending.*$"));
+        assertThat(lines).anyMatch(line -> line.trim().equals("/api/v1/messages:"));
+        assertThat(lines).anyMatch(line -> line.trim().equals("/api/v1/messages/{messageId}:"));
+    }
+
+    private List<String> contractLines() throws IOException {
+        Path contract = Path.of("..", "docs", "api", "openapi-v1.yaml");
+        if (!Files.exists(contract)) {
+            contract = Path.of("docs", "api", "openapi-v1.yaml");
+        }
+        return Files.readAllLines(contract, StandardCharsets.UTF_8);
     }
 
     private Set<String> implementedPathsFromContract() throws IOException {

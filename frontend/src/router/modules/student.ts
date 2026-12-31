@@ -1,4 +1,12 @@
-import { Bell, Collection, FolderOpened, Notebook, Reading, Tickets } from '@element-plus/icons-vue'
+import {
+  Bell,
+  ChatDotRound,
+  Collection,
+  FolderOpened,
+  Notebook,
+  Reading,
+  Tickets,
+} from '@element-plus/icons-vue'
 import type { RoleRouteModule } from './types'
 
 export const studentModule: RoleRouteModule = {
@@ -48,6 +56,12 @@ export const studentModule: RoleRouteModule = {
       component: () => import('@/views/student/StudentAnnouncementsView.vue'),
       meta: { requiresAuth: true, roles: ['STUDENT'], title: '课程公告' },
     },
+    {
+      path: '/student/message-board',
+      name: 'student-message-board',
+      component: () => import('@/views/student/StudentMessageBoardView.vue'),
+      meta: { requiresAuth: true, roles: ['STUDENT'], title: '课程留言板' },
+    },
   ],
   menu: [
     {
@@ -85,6 +99,15 @@ export const studentModule: RoleRouteModule = {
       description: '查看教师确认发布后的小测成绩',
       status: 'available',
       routeName: 'student-grades',
+    },
+    {
+      key: 'student-message-board',
+      label: '课程留言板',
+      order: 35,
+      icon: ChatDotRound,
+      description: '在已选课程中查看、发表与回复留言',
+      status: 'available',
+      routeName: 'student-message-board',
     },
     {
       key: 'student-resources',

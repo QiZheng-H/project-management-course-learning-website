@@ -44,7 +44,9 @@ class ProductionMigrationIsolationTest {
                     "course", "course_chapter", "course_teaching_team", "course_enrollment",
                     "question_import_batch", "question_import_error", "question", "question_option",
                     "paper", "paper_ratio_rule", "paper_question",
-                    "exam", "exam_attempt", "attempt_answer", "grade", "grading_audit_log");
+                    "exam", "exam_attempt", "attempt_answer", "grade", "grading_audit_log",
+                    "resource", "resource_upload_session", "resource_upload_part", "announcement",
+                    "message");
         }
     }
 

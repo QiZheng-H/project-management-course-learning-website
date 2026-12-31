@@ -23,7 +23,7 @@
 
 - **表归属（只写自己的表）**：1.3.1：`sys_user`、`sys_role`、`sys_user_role`；1.3.2：`course`、`course_chapter`、`course_teaching_team`、`course_enrollment`、`resource`、`resource_upload_session`、`resource_upload_part`、`announcement`；1.3.3：`question_import_batch`、`question_import_error`、`question`、`question_option`、`paper`、`paper_ratio_rule`、`paper_question`、`exam`、`exam_attempt`、`attempt_answer`、`grade`、`grading_audit_log`。**模块只写自己的表，跨模块只读走 Service 接口，不直接写对方表、不跨模块 JOIN 后回写。**
 - **迁移已执行不可改**：`backend/src/main/resources/db/migration/V1__init.sql`（19 张 M1 业务表与角色字典）、`backend/src/main/resources/db/dev/V2__dev_seed.sql`（dev/test 演示账号）、`backend/src/main/resources/db/dev/V3__exam_demo_seed.sql`（dev/test 演示课程/题库/试卷/测验）与 `backend/src/main/resources/db/migration/V4__resources_and_announcements.sql`（M2 资源/分片/公告 4 表）已执行，不得修改。
-- **新迁移从 V5 起**：V4 已由 1.3.2 M2 使用；后续版本由王浩天统一分配（`V5__<desc>.sql`、`V6__...`），同一 PR 只用未分配的号；不得两个人同时认领同一版本。数据库仍为 H2 2.x 文件/内存模式，不引入 MySQL/Redis/消息队列。
+- **新迁移从 V6 起**：V4 已由 1.3.2 M2 资源/公告使用，V5 已由 1.3.2 留言板（1.1.6）使用；后续版本由王浩天统一分配（`V6__<desc>.sql`、`V7__...`），同一 PR 只用未分配的号；不得两个人同时认领同一版本。数据库仍为 H2 2.x 文件/内存模式，不引入 MySQL/Redis/消息队列。
 - **测试锁死解除**：`DatabaseConstraintIntegrationTest` 改为包含基线表并断言不出现期末/预警/加权表；`ProductionMigrationIsolationTest` 改为断言生产位置只迁移共享脚本、保留基线表且 `sys_user=0`、角色字典为 3；`InfrastructureIntegrationTest` 改为运行时 OpenAPI 已实现路径与契约 `x-implementation-status: implemented` 对齐，并用 `@Hidden` 排除测试支持接口。以后新增接口/迁移无需改这三处旧断言。
 
 ## 3. 错误码、响应与审计
@@ -44,7 +44,7 @@
 - **路由命名与权限**：`name` 用 kebab-case（如 `student-courses`、`teacher-question-bank`）；受保护路由必须带 `meta: { requiresAuth: true, roles: ['STUDENT'|'TEACHER'|'ADMIN'], title: '...' }`；`meta.roles` 是前端显示/导航限制，不是后端授权替代。后端仍以 URL 权限 + 方法级 `@PreAuthorize` + 资源归属校验为准。
 - **菜单挂载**：菜单随角色模块导出，`config/menu.ts` 只按 `order` 返回；`WorkbenchLayout.vue` 不维护业务菜单。`status: 'available'` 的菜单才渲染 `router-link`，`pending-m1` 只展示“待实现”且不可点击、不注册路由、不渲染假页面。新增菜单必须同步 `available`/`routeName` 与实际路由，否则视为未完成。
 - **接口层**：每个业务域一个 `frontend/src/api/<domain>.ts` 和 `frontend/src/types/<domain>.ts`，统一走 `request<T>`、`ApiError`、`getErrorMessage`；不硬编码后端地址/密钥；页面复用 Element Plus 与 `ErrorState`，合并后不展示假数据。
-- 当前登录页未包含注册页；后端自助注册（`POST /api/v1/auth/register`）已可用，前端注册页留给 M1 账户页面按任务实现，不在本 PR 冒充已完成。
+- 前端注册页已接入公开路由 `/register`，调用真实后端自助注册（`POST /api/v1/auth/register`）；注册成功不自动登录，跳回登录页并按后端规范化用户名预填。
 
 ## 6. 跨模块接口
 
@@ -65,8 +65,8 @@
   - 后端：`cd backend; .\mvnw.cmd test`
   - OpenAPI：`npx --yes @redocly/cli@2.94.0 lint --extends=minimal docs/api/openapi-v1.yaml`
   - 前端：`cd frontend; npm run type-check; npm run build`
-  - 迁移：只改 `V5+`，禁止编辑 V1/V2/V3/V4。
-- DoD：代码合并、编译/测试/类型检查通过、契约/迁移/README 同步、至少 1 人评审、实际人时已记录。当前后端全量测试 **54 个**通过（含 1.3.2 M2 资源 6、公告 3、课程 7 与 1.3.3 的 5 个集成用例，见[课程系统测试记录](../acceptance/M1-course-system-test.md)、[资源公告系统测试记录](../acceptance/M2-resource-announcement-system-test.md)与[成绩系统测试记录](../acceptance/M1-exam-grade-system-test.md)）。
+  - 迁移：只改 `V6+`，禁止编辑 V1/V2/V3/V4/V5。
+- DoD：代码合并、编译/测试/类型检查通过、契约/迁移/README 同步、至少 1 人评审、实际人时已记录。当前后端全量测试 **60 个**通过（含 1.3.2 M2 资源 6、公告 3、留言板 5、课程 7 与 1.3.3 的 5 个集成用例，见[课程系统测试记录](../acceptance/M1-course-system-test.md)、[资源公告系统测试记录](../acceptance/M2-resource-announcement-system-test.md)与[成绩系统测试记录](../acceptance/M1-exam-grade-system-test.md)）。
 
 ## 9. 分支、接口变更与合并
 
