@@ -31,6 +31,10 @@ import type {
   TeachingTeamRole,
 } from '@/types/course'
 import { getErrorMessage } from '@/utils/request'
+import { useRoleView, type RoleViewMode } from '@/config/roleView'
+
+const props = defineProps<{ mode?: RoleViewMode }>()
+const roleView = useRoleView(() => props.mode)
 
 interface ChapterTreeNode extends CourseChapter {
   children: ChapterTreeNode[]
@@ -102,6 +106,24 @@ const teamRoleLabels: Record<TeachingTeamRole, string> = {
   TEACHER: '授课教师',
   ASSISTANT: '助教',
 }
+
+const pageTitle = computed(() => (roleView.value.isAdmin ? '全部课程与教学团队' : '课程与教学团队'))
+const pageSubtitle = computed(() =>
+  roleView.value.isAdmin
+    ? '管理平台全部课程、章节与教学团队；发布状态直接决定学员是否可见。'
+    : '创建课程草稿、维护 Markdown 章节与教学团队；发布状态直接决定学员是否可见。',
+)
+const listTitle = computed(() => (roleView.value.isAdmin ? '全部课程' : '我的课程'))
+const listHint = computed(() =>
+  roleView.value.isAdmin
+    ? '管理员拥有全量课程范围，可维护任意课程的章节与教学团队。'
+    : '教师只看到自己教学团队所属课程；管理员可查看全部课程。',
+)
+const emptyListText = computed(() =>
+  roleView.value.isAdmin
+    ? '没有找到课程。可点击“新建课程”创建课程草稿，或调整查询关键字。'
+    : '没有找到课程。可点击“新建课程”创建草稿，或确认当前教师是否已加入教学团队。',
+)
 
 const chapterTree = computed<ChapterTreeNode[]>(() => {
   const rows = detail.value?.chapters ?? []
@@ -377,7 +399,7 @@ function openTeamDialog(): void {
     userId: member.userId,
     teamRole: member.teamRole,
   }))
-  if (existing.length === 0 && auth.user && auth.roles.includes('TEACHER')) {
+  if (existing.length === 0 && auth.user && !roleView.value.isAdmin && auth.roles.includes('TEACHER')) {
     existing.push({ userId: auth.user.id, teamRole: 'LEAD_TEACHER' })
   }
   teamDraft.value = existing.length ? existing : [{ userId: undefined, teamRole: 'LEAD_TEACHER' }]
@@ -436,10 +458,10 @@ onMounted(() => {
 
 <template>
   <ExamShell
-    role-label="教师"
-    title="课程与教学团队"
-    subtitle="创建课程草稿、维护 Markdown 章节与教学团队；发布状态直接决定学员是否可见。"
-    back-to="/teacher"
+    :role-label="roleView.roleLabel"
+    :title="pageTitle"
+    :subtitle="pageSubtitle"
+    :back-to="roleView.backTo"
     eyebrow="SPM · 课程内容"
     :icon="Collection"
   >
@@ -455,8 +477,8 @@ onMounted(() => {
     <section class="exam-panel">
       <div class="exam-panel__head">
         <div>
-          <h2>我的课程</h2>
-          <span class="exam-muted">教师只看到自己教学团队所属课程；管理员可查看全部课程。</span>
+          <h2>{{ listTitle }}</h2>
+          <span class="exam-muted">{{ listHint }}</span>
         </div>
         <el-button type="primary" :icon="Plus" @click="openCreateCourse">新建课程</el-button>
       </div>
@@ -498,9 +520,7 @@ onMounted(() => {
           </template>
         </el-table-column>
         <template #empty>
-          <div class="exam-empty">
-            没有找到课程。可点击“新建课程”创建草稿，或确认当前教师是否已加入教学团队。
-          </div>
+          <div class="exam-empty">{{ emptyListText }}</div>
         </template>
       </el-table>
     </section>

@@ -33,6 +33,10 @@ import type {
   QuestionType,
 } from '@/types/question'
 import { getErrorMessage } from '@/utils/request'
+import { useRoleView, type RoleViewMode } from '@/config/roleView'
+
+const props = defineProps<{ mode?: RoleViewMode }>()
+const roleView = useRoleView(() => props.mode)
 
 interface EditableOption {
   optionKey: string
@@ -45,6 +49,25 @@ const coursesLoading = ref(false)
 const selectedCourseId = ref<number | undefined>(undefined)
 const error = ref('')
 const activeTab = ref<'bank' | 'assemble'>('bank')
+
+const pageSubtitle = computed(() =>
+  roleView.value.isAdmin
+    ? '管理全部课程的选择题与简答题、按模板批量导入，并在题量与分值比例约束下组卷、固化快照。'
+    : '维护选择题与简答题、按模板批量导入，并在题量与分值比例约束下组卷、固化快照。',
+)
+const courseScopeHint = computed(() =>
+  roleView.value.isAdmin
+    ? '题库与比例组卷均以课程为边界；管理员可管理全部课程。'
+    : '题库与比例组卷均以课程为边界；只显示当前教师可管理的课程。',
+)
+const emptyCourseTitle = computed(() =>
+  roleView.value.isAdmin
+    ? '还没有课程。请先到“全部课程”新建课程，再维护题库与组卷。'
+    : '还没有可管理的课程。请先到“课程与教学团队”新建课程，或由管理员将当前教师加入教学团队。',
+)
+const referencePlaceholder = computed(() =>
+  roleView.value.isAdmin ? '仅供人工批改参考，不参与自动评分' : '仅供教师人工批改参考，不参与自动评分',
+)
 
 const questions = ref<QuestionData[]>([])
 const questionsLoading = ref(false)
@@ -634,10 +657,10 @@ onMounted(() => {
 
 <template>
   <ExamShell
-    role-label="教师"
+    :role-label="roleView.roleLabel"
     title="题库与组卷"
-    subtitle="维护选择题与简答题、按模板批量导入，并在题量与分值比例约束下组卷、固化快照。"
-    back-to="/teacher"
+    :subtitle="pageSubtitle"
+    :back-to="roleView.backTo"
     eyebrow="SPM · 题库与组卷"
     :icon="Memo"
   >
@@ -654,7 +677,7 @@ onMounted(() => {
       <div class="bank-head">
         <div>
           <h2>选择课程</h2>
-          <span class="exam-muted">题库与比例组卷均以课程为边界；只显示当前教师可管理的课程。</span>
+          <span class="exam-muted">{{ courseScopeHint }}</span>
         </div>
         <div class="exam-actions">
           <el-select
@@ -680,7 +703,7 @@ onMounted(() => {
         type="info"
         :closable="false"
         show-icon
-        title="还没有可管理的课程。请先到“课程与教学团队”新建课程，或由管理员将当前教师加入教学团队。"
+        :title="emptyCourseTitle"
       />
       <div v-else-if="selectedCourse" class="bank-summary">
         <div>
@@ -875,7 +898,7 @@ onMounted(() => {
             状态 {{ paper.status }} · 共 {{ paper.questionCount }} 题 · 总分 {{ paper.totalScore }} · 创建于 {{ formatDate(paper.createdAt) }}
           </span>
         </div>
-        <router-link :to="{ name: 'teacher-exams' }">
+        <router-link :to="{ name: roleView.examRouteName }">
           <el-button type="primary" plain>前往创建测验</el-button>
         </router-link>
       </div>
@@ -973,7 +996,7 @@ onMounted(() => {
           </p>
         </template>
         <el-form-item v-else label="参考答案 / 评分要点">
-          <el-input v-model="questionForm.referenceAnswer" type="textarea" :rows="3" placeholder="仅供教师人工批改参考，不参与自动评分" />
+          <el-input v-model="questionForm.referenceAnswer" type="textarea" :rows="3" :placeholder="referencePlaceholder" />
         </el-form-item>
         <el-form-item label="答案解析（可选）">
           <el-input v-model="questionForm.analysis" type="textarea" :rows="2" />

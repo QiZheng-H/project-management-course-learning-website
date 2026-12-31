@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh, View } from '@element-plus/icons-vue'
 import ExamShell from '@/components/exam/ExamShell.vue'
+import { listCoursesApi } from '@/api/course'
 import {
   createExamApi,
   gradeShortAnswerApi,
@@ -20,7 +21,12 @@ import type {
   GradeStatus,
   ReviewAnswerData,
 } from '@/types/exam'
+import type { CourseSummary } from '@/types/course'
 import { getErrorMessage } from '@/utils/request'
+import { useRoleView, type RoleViewMode } from '@/config/roleView'
+
+const props = defineProps<{ mode?: RoleViewMode }>()
+const roleView = useRoleView(() => props.mode)
 
 interface GradeDraft {
   score: number
@@ -29,6 +35,9 @@ interface GradeDraft {
   saving: boolean
 }
 
+const courses = ref<CourseSummary[]>([])
+const coursesLoaded = ref(false)
+const courseFilter = ref<number | undefined>(undefined)
 const exams = ref<ExamData[]>([])
 const loading = ref(false)
 const error = ref('')
@@ -51,6 +60,19 @@ const reviewLoading = ref(false)
 const review = ref<AttemptReviewData | null>(null)
 const gradeDrafts = reactive<Record<number, GradeDraft>>({})
 const publishing = ref(false)
+
+const pageTitle = computed(() => (roleView.value.isAdmin ? '测验与成绩' : '在线测验与批阅'))
+const pageSubtitle = computed(() =>
+  roleView.value.isAdmin
+    ? '管理全部课程的小测验，查看已提交答卷，批改简答题并控制成绩发布。'
+    : '管理所授课程的小测验，查看已提交答卷，批改简答题并控制成绩发布。',
+)
+const publishOwnerLabel = computed(() => (roleView.value.isAdmin ? '管理员' : '教师'))
+
+function courseLabel(courseId: number): string {
+  const course = courses.value.find(item => item.id === courseId)
+  return course ? `${course.title}（${course.courseCode}）` : `课程 #${courseId}`
+}
 
 function formatDate(value: string | null | undefined): string {
   if (!value) return '—'
@@ -77,8 +99,13 @@ async function loadExams(): Promise<void> {
   loading.value = true
   error.value = ''
   try {
+    if (roleView.value.isAdmin && !coursesLoaded.value) {
+      courses.value = (await listCoursesApi({ page: 1, size: 100 })).records
+      coursesLoaded.value = true
+    }
     exams.value = (
       await listExamsApi({
+        courseId: roleView.value.isAdmin ? courseFilter.value : undefined,
         status: statusFilter.value || undefined,
         page: 1,
         size: 100,
@@ -91,9 +118,26 @@ async function loadExams(): Promise<void> {
   }
 }
 
+async function handleCourseFilterChange(): Promise<void> {
+  selectedExam.value = null
+  attempts.value = []
+  await loadExams()
+}
+
+function openCreateDialog(): void {
+  if (roleView.value.isAdmin && !courses.value.some(course => course.id === createForm.courseId)) {
+    createForm.courseId = courses.value[0]?.id ?? 0
+  }
+  createVisible.value = true
+}
+
 async function createExam(): Promise<void> {
   if (!createForm.title.trim()) {
     ElMessage.warning('请填写测验标题')
+    return
+  }
+  if (roleView.value.isAdmin && !courses.value.some(course => course.id === createForm.courseId)) {
+    ElMessage.warning('请选择课程')
     return
   }
   creating.value = true
@@ -261,10 +305,10 @@ onMounted(loadExams)
 
 <template>
   <ExamShell
-    role-label="教师"
-    title="在线测验与批阅"
-    subtitle="管理所授课程的小测验，查看已提交答卷，批改简答题并控制成绩发布。"
-    back-to="/teacher"
+    :role-label="roleView.roleLabel"
+    :title="pageTitle"
+    :subtitle="pageSubtitle"
+    :back-to="roleView.backTo"
     active="exam"
   >
     <el-alert
@@ -283,18 +327,37 @@ onMounted(loadExams)
           <span class="exam-muted">支持 DRAFT → ACTIVE → CLOSED；CLOSED 为终态</span>
         </div>
         <div class="exam-actions">
+          <el-select
+            v-if="roleView.isAdmin"
+            v-model="courseFilter"
+            clearable
+            filterable
+            placeholder="全部课程"
+            style="width: 220px"
+            @change="handleCourseFilterChange"
+          >
+            <el-option
+              v-for="course in courses"
+              :key="course.id"
+              :label="`${course.title}（${course.courseCode}）`"
+              :value="course.id"
+            />
+          </el-select>
           <el-select v-model="statusFilter" clearable placeholder="全部状态" style="width: 130px" @change="loadExams">
             <el-option label="草稿" value="DRAFT" />
             <el-option label="可作答" value="ACTIVE" />
             <el-option label="已关闭" value="CLOSED" />
           </el-select>
           <el-button :icon="Refresh" :loading="loading" @click="loadExams">刷新</el-button>
-          <el-button type="primary" :icon="Plus" @click="createVisible = true">新建测验</el-button>
+          <el-button type="primary" :icon="Plus" @click="openCreateDialog">新建测验</el-button>
         </div>
       </div>
       <el-table v-loading="loading" :data="exams" highlight-current-row stripe @current-change="row => row && selectExam(row)">
         <el-table-column prop="id" label="ID" width="64" align="center" />
         <el-table-column prop="title" label="测验标题" min-width="190" />
+        <el-table-column v-if="roleView.isAdmin" label="课程" min-width="180">
+          <template #default="{ row }">{{ courseLabel(row.courseId) }}</template>
+        </el-table-column>
         <el-table-column prop="courseId" label="课程 ID" width="86" align="center" />
         <el-table-column prop="paperId" label="试卷 ID" width="86" align="center" />
         <el-table-column label="状态" width="98" align="center">
@@ -322,7 +385,7 @@ onMounted(loadExams)
       <div class="exam-panel__head">
         <div>
           <h2>{{ selectedExam.title }} · 已提交答卷</h2>
-          <span class="exam-muted">测验 #{{ selectedExam.id }}；批改完成后先处于“待发布”，需教师确认发布</span>
+          <span class="exam-muted">测验 #{{ selectedExam.id }}；批改完成后先处于“待发布”，需{{ publishOwnerLabel }}确认发布</span>
         </div>
         <div class="exam-actions">
           <el-select v-model="gradeFilter" clearable placeholder="全部成绩状态" style="width: 155px" @change="loadAttempts">
@@ -363,7 +426,17 @@ onMounted(loadExams)
 
     <el-dialog v-model="createVisible" title="新建在线小测验草稿" width="520px">
       <el-form label-width="104px">
-        <el-form-item label="课程 ID" required>
+        <el-form-item v-if="roleView.isAdmin" label="课程" required>
+          <el-select v-model="createForm.courseId" filterable placeholder="请选择课程" style="width: 100%">
+            <el-option
+              v-for="course in courses"
+              :key="course.id"
+              :label="`${course.title}（${course.courseCode}）`"
+              :value="course.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item v-else label="课程 ID" required>
           <el-input-number v-model="createForm.courseId" :min="1" style="width: 100%" />
         </el-form-item>
         <el-form-item label="已固化试卷 ID" required>
