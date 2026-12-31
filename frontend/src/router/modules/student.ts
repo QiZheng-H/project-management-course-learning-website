@@ -25,6 +25,18 @@ export const studentModule: RoleRouteModule = {
       meta: { requiresAuth: true, roles: ['STUDENT'], title: '我的小测成绩' },
     },
     {
+      path: '/student/courses',
+      name: 'student-courses',
+      component: () => import('@/views/student/StudentCoursesView.vue'),
+      meta: { requiresAuth: true, roles: ['STUDENT'], title: '课程与选课' },
+    },
+    {
+      path: '/student/courses/:courseId',
+      name: 'student-course-detail',
+      component: () => import('@/views/student/StudentCourseDetailView.vue'),
+      meta: { requiresAuth: true, roles: ['STUDENT'], title: '课程详情' },
+    },
+    {
       path: '/student/resources',
       name: 'student-resources',
       component: () => import('@/views/student/StudentResourcesView.vue'),
@@ -53,8 +65,8 @@ export const studentModule: RoleRouteModule = {
       order: 20,
       icon: Collection,
       description: '浏览已发布课程、查看章节并选课',
-      status: 'pending-m1',
-      plannedRouteName: 'student-courses',
+      status: 'available',
+      routeName: 'student-courses',
     },
     {
       key: 'student-learning',

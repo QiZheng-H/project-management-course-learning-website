@@ -10,6 +10,7 @@ const props = withDefaults(defineProps<{
   active?: 'exam' | 'grade'
   eyebrow?: string
   icon?: Component
+  backLabel?: string
 }>(), {
   eyebrow: 'SPM · 在线小测验',
 })
@@ -20,6 +21,8 @@ const headingIcon = computed<Component>(() => {
   }
   return props.active === 'grade' ? Tickets : Reading
 })
+
+const backText = computed(() => props.backLabel ?? `返回${props.roleLabel}工作台`)
 </script>
 
 <template>
@@ -39,11 +42,11 @@ const headingIcon = computed<Component>(() => {
           class="exam-nav__back"
         >
           <el-icon><ArrowLeft /></el-icon>
-          返回{{ roleLabel }}工作台
+          {{ backText }}
         </router-link>
         <router-link v-else :to="backTo" class="exam-nav__back">
           <el-icon><ArrowLeft /></el-icon>
-          返回{{ roleLabel }}工作台
+          {{ backText }}
         </router-link>
         <span class="exam-nav__role">{{ roleLabel }}端</span>
       </div>
