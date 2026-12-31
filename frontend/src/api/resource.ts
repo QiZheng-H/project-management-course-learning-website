@@ -4,6 +4,7 @@ import type {
   ResourceDeleteData,
   ResourcePage,
   ResourcePolicy,
+  ResourcePreviewData,
   ResourceStatus,
   ResourceUpdatePayload,
   ResourceUploadData,
@@ -41,6 +42,32 @@ export function deleteResourceApi(resourceId: number): Promise<ResourceDeleteDat
 
 export function downloadResourceApi(resourceId: number): Promise<Blob> {
   return downloadBlob({ url: `/resources/${resourceId}/download`, method: 'GET' })
+}
+
+/** 查询预览状态（无副作用；Markdown 恒为 READY）。 */
+export function getResourcePreviewApi(resourceId: number): Promise<ResourcePreviewData> {
+  return request<ResourcePreviewData>({ url: `/resources/${resourceId}/preview`, method: 'GET' })
+}
+
+/** 发起或加入预览转换（单飞）；后端可能返回 200（已就绪/失败/ Markdown）或 202（排队中/转换中）。 */
+export function startResourcePreviewApi(resourceId: number): Promise<ResourcePreviewData> {
+  return request<ResourcePreviewData>({
+    url: `/resources/${resourceId}/preview`,
+    method: 'POST',
+    timeout: 30000,
+  })
+}
+
+/**
+ * 取预览内容：Markdown 返回原文，docx/pptx 返回转换后的 PDF。
+ * 失败（如 409 PREVIEW_NOT_READY / PREVIEW_FAILED）由响应拦截器按 HTTP 状态回退提示。
+ */
+export function getResourcePreviewContentApi(resourceId: number): Promise<Blob> {
+  return downloadBlob({
+    url: `/resources/${resourceId}/preview/content`,
+    method: 'GET',
+    timeout: 120000,
+  })
 }
 
 export function initResourceUploadApi(payload: ResourceUploadInitPayload): Promise<ResourceUploadData> {
