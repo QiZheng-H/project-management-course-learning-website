@@ -2,6 +2,15 @@
 
 > 接口变更须提前 1 天公告并同步契约、前后端代码、测试与相关数据库迁移；破坏性变更升版本或在评审同意后替换。
 
+## v1.4.0 — 2026-12-31（王浩天 M2 / 1.3.4 文件转换与在线预览新增）
+
+- 在 M1 31 个操作、M2 资源/公告 18 个操作与留言板 3 个操作之上，新增 **3 个资源在线预览操作**：`getResourcePreview`（`GET /api/v1/resources/{resourceId}/preview`，查询预览状态，无副作用）、`startResourcePreview`（`POST /api/v1/resources/{resourceId}/preview`，发起或加入转换；排队/转换中 202，终态或 Markdown 200）、`getResourcePreviewContent`（`GET /api/v1/resources/{resourceId}/preview/content`，Markdown 返回 `text/markdown; charset=utf-8`，Office 返回 `application/pdf` inline）。全部为 `x-implementation-status: implemented`，权限与下载相同（任意已登录且资源可见角色）；`info.version` 由 `1.3.0` 升为 `1.4.0`，契约累计 **55 个操作**，无待实现操作。
+- 新增预览状态/内容模型与接口错误响应，新增 7 个错误码：`PREVIEW_NOT_READY`(40902/409)、`PREVIEW_FAILED`(40903/409)、`PREVIEW_UNSUPPORTED_TYPE`(42202/422)、`PREVIEW_SOURCE_INVALID`(42203/422)、`PREVIEW_SOURCE_TOO_LARGE`(42204/422)、`PREVIEW_QUEUE_FULL`(50301/503)、`PREVIEW_CONVERTER_UNAVAILABLE`(50302/503)；任务失败码含 `PREVIEW_TIMEOUT`、`PREVIEW_CONVERTER_FAILED`、`PREVIEW_OUTPUT_INVALID`、`PREVIEW_OUTPUT_UNAVAILABLE`、`PREVIEW_CONVERTER_UNAVAILABLE`、`PREVIEW_SOURCE_INVALID`，对外仅返回稳定码与安全提示。不修改既有路径、字段或响应语义。
+- 支持范围：`.docx/.pptx` 经真实 LibreOffice Headless 外部进程转换 PDF 后返回供前端 `pdfjs-dist` 按页渲染；`.md` 返回原文由前端 `markdown-it`（`html:false`）+`DOMPurify` 严格白名单净化；`.doc/.ppt` 不在默认支持范围并返回 422/42202。不新增数据库表或 Flyway 迁移（最新仍为 V5）；转换任务状态在 JVM 内存中、缓存/临时目录位于 `SPM_PREVIEW_CACHE_ROOT`/`SPM_PREVIEW_WORK_ROOT`（默认 `./data/preview`、`./data/preview-work`），缓存键包含 `resourceId|resourceSha256|converterId|pdf-v1`，资源删除/新版本发布驱逐旧缓存，重启后重新发起。单实例设计，多实例需独立 work-root 或后续外部任务表。
+- 转换安全与失败边界：外部转换进程每次独立工作目录/用户配置，超时或取消清理进程树；有界线程池异步执行、同资源单飞去重、按 `max-attempts` 重试；输出 PDF 校验 `%PDF-`、`%%EOF`、`startxref`、页数与大小。输入校验由既有资源上传门禁负责；非法/空/伪装 OOXML、超限队列/源文件及转换器不可用均稳定拒绝。Markdown 原文保留 XSS 负例，由前端清洗；后端响应提供 `nosniff`、`private, no-store`、`CSP: default-src 'none'; sandbox` 隔离头。合法但无可见内容的 OOXML 可能得到 1 页空白 PDF，此为已知限制。
+- 文档与范围：`docs/api/README.md` 同步 v1.4.0、55 操作实现矩阵、错误码、预览业务规则与运行时契约；实现与验证记录见 `docs/acceptance/M2-online-preview-system-test.md`。真实 HTTP 端到端、真实 LibreOffice 转换（docx/pptx/超时/非法样例）与前端 type-check/build 已通过；真实浏览器交互自动化 E2E、Linux/Docker 环境内 LibreOffice 运行、生产验收签字仍待完成；不把接口数量等同于生产验收完成。
+- 回归校验：后端全量 **89 个测试**（默认执行 86 个通过、3 个需要显式开启 `SPM_REAL_LIBREOFFICE_TEST=true` 的真实转换测试跳过；该 3 个在勾选本机 LibreOffice 后全部通过）；新增 `PreviewIntegrationTest`(6)、`PreviewQueueIntegrationTest`(3)、`PdfOutputValidatorTest`(9)、`PreviewCacheTest`(8)、`LibreOfficePreviewConverterRealTest`(3，可选) 及 `FakeOfficePreviewConverter`；`InfrastructureIntegrationTest` 由 52 更新为 55 并断言预览路径/契约一致。前端 `npm run type-check` 与 `npm run build` 通过（独立 pdf.js worker 本地打包），另以 32 个 Markdown XSS 负例实测。`openapi-v1.yaml` 已通过 YAML 解析与后端契约一致性测试；本版未重跑 Redocly。
+
 ## v1.3.0 — 2026-12-31（陈宏宇 M2 / 1.3.2 留言板 1.1.6 MVP 新增）
 
 - 在 M1 31 个操作与黄琦铮 M2 资源/公告 18 个操作之上，新增 **3 个课程留言板操作**：`listMessages`（`GET /api/v1/messages`，分页查询课程留言，主留言内嵌回复）、`createMessage`（`POST /api/v1/messages`，发表主留言或单层回复）、`deleteMessage`（`DELETE /api/v1/messages/{messageId}`，删除留言）。全部为 `x-implementation-status: implemented`、`x-required-roles: [STUDENT, TEACHER, ADMIN]`。

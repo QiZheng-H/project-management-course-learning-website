@@ -2,7 +2,7 @@
 
 本目录存放研发阶段的技术文档与工程约定。**课程过程交付物**（周报、会议纪要、成本表等）仍按原约定归档在 [`deliverables/`](../deliverables/SPM-8/kickoff/README.md)，不移动、不重复存放。
 
-## 文档索引（D3 自检、D4 实测与 2026-12-31 学员端四路页面/路由集成后）
+## 文档索引（D3 自检、D4 实测与 2026-12-31 M2 业务功能全部集成后）
 
 | 文档 | 状态 | 位置／说明 |
 |:---|:---|:---|
@@ -10,28 +10,29 @@
 | 项目启动会纪要暨技术路线决议 | v1.2 已发布（执行基线）；**v1.3 修订稿待组会追认** | [SPM-8 项目启动会纪要暨技术路线决议.md](../deliverables/SPM-8/kickoff/SPM-8%20项目启动会纪要暨技术路线决议.md)；2026-12-26 按黄琦铮↔朱文清分工/工时对调、R11 核减修订；数据库为 H2 2.x 嵌入式文件数据库 |
 | 成本计划与挣值跟踪表 | **v1.3 修订版待组会追认** | [成本工作簿修订版](../deliverables/SPM-8/week2/SPM-8%20成本计划与挣值跟踪表.xlsx)｜[第二周周报及修订说明](../deliverables/SPM-8/week2/README.md)：估算 256 人时 / 7,680 元，基准 308 人时 / 9,240 元，总预算 312 人时 / 9,360 元，PV 已重算；实际成本与挣值待填 |
 | 工程约定与接口设计 | **已落盘；B-05 已由课程模块最终实现并经矩阵测试（2026-12-27）** | [工程约定](engineering/README.md)（B-01～B-07、C-01～C-05、D 组约定）；[课程访问接口说明](engineering/cross-module-course-access.md)；**[M2 资源与公告设计约定](engineering/resource-announcement-design.md)**（存储、分片、校验、权限与 1.3.4 边界） |
-| API 契约 v1.3.0 | **已更新并通过 YAML 解析与后端契约一致性测试（2026-12-31）；本分支未重跑 Redocly** | [openapi-v1.yaml](api/openapi-v1.yaml)｜[API 说明](api/README.md)｜[变更记录](api/CHANGELOG.md)。**52 个操作全部已实现**（M1 31 + M2 资源 12 + 公告 6 + 留言板 3）；无待实现操作 |
+| API 契约 v1.4.0 | **已更新并通过 YAML 解析与后端契约一致性测试（2026-12-31）；本版未重跑 Redocly** | [openapi-v1.yaml](api/openapi-v1.yaml)｜[API 说明](api/README.md)｜[变更记录](api/CHANGELOG.md)。**55 个操作全部已实现**（M1 31 + M2 资源 12 + 公告 6 + 留言板 3 + 在线预览 3）；无待实现操作 |
 | E-R 图与数据库设计 | **已产出并经 H2/Flyway 验证（D3；M2 增加 5 表）** | [database/ER.md](database/ER.md)：Mermaid ER 图、**24 张业务表**（含资源/分片/公告/课程留言）、状态机、比例/快照/导入/上传/留言说明、迁移边界 |
 | 数据库迁移脚本 | **已落地（D3 + 1.3.3 dev 种子 + M2 V4 + 留言板 V5）** | `db/migration/V1__init.sql`（19 张 M1 基线表）；`db/migration/V4__resources_and_announcements.sql`（资源/分片/公告 4 表，dev/test/prod 共享）；`db/migration/V5__course_messages.sql`（课程留言 1 表，dev/test/prod 共享）；`db/dev/V2__dev_seed.sql`（演示账号）；`db/dev/V3__exam_demo_seed.sql`（演示课程/题库/试卷/测验） |
 | 部署与运维说明 | **预部署配置已提供（1.3.3，静态校验通过，未实际启动）** | [`deploy/README.md`](../deploy/README.md)、[`.env.example`](../deploy/.env.example)：Dockerfile、Nginx HTTP/HTTPS、Compose 基础/HTTPS 覆盖、`backup.sh`/`restore.sh`；本地开发仍无需 Docker |
-| 前端开发说明 | **教师端 M1/M2 页面 + 学员注册、课程选课、资源、公告、测验/成绩、留言板页面完成并接入路由（2026-12-31）** | [`frontend/README.md`](../frontend/README.md)：登录/注册、三角色工作台、教师课程/资源/公告/题库/测验页面、学员课程/资源/公告/测验/成绩/留言板页面、路由模块、403/404、Pinia、Axios；管理员页面与在线预览未实现 |
-| 后端开发说明 | **M1 31 + 黄琦铮 M2 18 + 留言板 3 个接口已实现（2026-12-31）** | [`backend/README.md`](../backend/README.md)：H2、Flyway（V5）、统一响应/异常、JWT/BCrypt、课程访问、课程/资源/公告/留言板/题库/测验/成绩服务、**60 个测试**、分片存储与校验 |
+| 前端开发说明 | **三角色业务页面与资源在线预览全部完成并接入路由（2026-12-31）** | [`frontend/README.md`](../frontend/README.md)：登录/注册、三角色工作台、教师课程/资源/公告/留言管理/题库/测验页面、学员课程/资源/公告/测验/成绩/留言板页面、管理员全部课程/题库与组卷/测验与成绩/只读成绩查询页面、资源预览弹窗与 PDF/Markdown 渲染、路由模块、403/404、Pinia、Axios |
+| 后端开发说明 | **55 个业务接口全部在 `main` 实现（2026-12-31）** | [`backend/README.md`](../backend/README.md)：H2、Flyway（V5）、统一响应/异常、JWT/BCrypt、课程访问、课程/资源/公告/留言板/题库/测验/成绩/文件转换与预览服务、**89 个测试**（默认 86 通过 + 3 个可选真实转换跳过，已另行实跑通过）、分片存储与校验、预览队列/缓存/PDF 校验 |
 | 运行状态与演示账号 | 已更新（D3） | [根 README 快速开始](../README.md#快速开始)：H2 文件位置、启动/验证命令、演示账号、常见问题 |
 | D3 技术自检记录 | **已实测通过（2026-12-17）** | [D3-self-check.md](acceptance/D3-self-check.md)：27 个后端测试、前端类型检查与构建、临时 H2 文件真实登录纵切、重启持久化、401/403、运行时仅 3 个认证路径、忽略规则；**技术自检，不是教师验收签字** |
 | M1 开工前落实记录 | **已实测并归档（2026-12-26）** | [M1-readiness-checklist.md](acceptance/M1-readiness-checklist.md)：待确认清单逐项状态、新增注册 API、角色模块化、33 个后端测试、前端构建、契约校验、需教师/组会追认事项；**技术自检，不是教师验收签字** |
 | 1.3.3 系统测试与缺陷记录 | **本地自动化与静态验证通过（2026-12-26）；Docker/HTTPS/恢复演练未执行** | [M1-exam-grade-system-test.md](acceptance/M1-exam-grade-system-test.md)：38 个后端测试、前端类型检查/构建、Redocly、Compose/Shell 静态校验；缺陷 `DEF-133-001` 已关闭，残余风险 6 项 |
 | 1.3.2 课程与选课系统测试记录 | **本地自动化、静态与教师端 Chromium 冒烟通过（2026-12-27）** | [M1-course-system-test.md](acceptance/M1-course-system-test.md)：45 个后端测试（新增课程矩阵 7 个）、前端 type-check/build、Redocly、真实浏览器教师流程；M2 与完整浏览器 E2E 未完成 |
 | M2 资源与公告系统测试记录 | **本地自动化、静态与真实 Chrome 断点续传冒烟通过（2026-12-27）** | [M2-resource-announcement-system-test.md](acceptance/M2-resource-announcement-system-test.md)：54 个后端测试（资源 6、公告 3）、前端 type-check/build、Redocly、断网续传/发布/下载/置顶冒烟；预览/学员页面未实现 |
+| M2 在线预览系统测试记录 | **本地自动化、真实 LibreOffice 转换与真实 HTTP 端到端通过（2026-12-31）；真实浏览器交互 E2E 未自动化** | [M2-online-preview-system-test.md](acceptance/M2-online-preview-system-test.md)：89 个后端测试（默认 86 通过、3 个可选真实转换跳过；显式开启后 3 个真实转换通过）、真实 docx/pptx 转换、HTTP 202→READY/权限/Markdown/缓存端到端、前端 type-check/build、32 个 Markdown XSS 负例；记录已知限制 |
 | D4 资源预览技术预研 | **已完成真实转换与渲染（2026-12-17，Windows 本机；Linux/Docker 未验证）** | [D4-LibreOffice预览预研.md](research/D4-LibreOffice预览预研.md)：LibreOffice 26.2.4.2；`.docx/.pptx` 实测支持静态只读 PDF，`.doc/.ppt` 仅 LO 往返样例且部分支持，Markdown 路线确认未实现；结论、失败形态、性能、部署与集成建议 |
 | D4 复现脚本与样例 | **已落盘（小型合成样例）** | [`tools/preview-spike/`](../tools/preview-spike/README.md)：样例生成器、真实转换/失败/并发/超时清理脚本、小样例；安装包、PDF、日志等不计入交付 |
 | 测试与验收记录 | D3 与 M1 开工前技术自检见上；课程历史归档沿用周报目录 | `deliverables/SPM-8/week<N>/`；2026-12-26 仅更新 week2 成本说明/工作簿及需求、启动会修订稿并保留历史基线，教师原始确认内容未改写 |
 
 ## 事实来源与实现状态
 
-- 需求与验收以《SPM-8 需求确认记录》和《项目启动会纪要暨技术路线决议》为准：已发布基线为需求确认记录 v1.0、启动会决议 v1.2；2026-12-26 修订稿 v1.1/v1.3 待组会追认。R11 只做在线小测成绩的核定、发布、查询与核对，不做期末成绩、加权总评、预警与成绩导入/汇总统计/导出；题型只有选择题与简答题，选择题自动评分、简答题只能教师人工批改，成绩须经教师确认发布后学员才可查询；题库需批量导入、组卷有比例约束、组卷后固化快照。正式接口以 OpenAPI v1.3.0 为唯一事实来源（M1 31 + 黄琦铮 M2 18 + 留言板 3 =52 操作 implemented；B-05 已由课程模块最终实现并完成矩阵测试，B-07 管理员全课程范围仍待组会追认）。
+- 需求与验收以《SPM-8 需求确认记录》和《项目启动会纪要暨技术路线决议》为准：已发布基线为需求确认记录 v1.0、启动会决议 v1.2；2026-12-26 修订稿 v1.1/v1.3 待组会追认。R11 只做在线小测成绩的核定、发布、查询与核对，不做期末成绩、加权总评、预警与成绩导入/汇总统计/导出；题型只有选择题与简答题，选择题自动评分、简答题只能教师人工批改，成绩须经教师确认发布后学员才可查询；题库需批量导入、组卷有比例约束、组卷后固化快照。正式接口以 OpenAPI v1.4.0 为唯一事实来源（M1 31 + M2 资源/公告 18 + 留言板 3 + 预览 3 =55 操作 implemented；B-05 已由课程模块最终实现并完成矩阵测试，B-07 管理员全课程范围仍待组会追认）。
 - 数据库统一采用 **H2 2.x 嵌入式文件模式**：dev 文件落在仓库根 `data/`，无数据库端口、无外部数据库服务/容器；测试用独立内存 H2。迁移脚本只用 H2 与 Flyway 支持的标准 SQL。**不得恢复 MySQL 或其它外部数据库依赖。**
-- 运行时已实现契约全部 **52 个业务接口**：M1 31 个 + 黄琦铮 M2 的资源 12 个、公告 6 个 + 留言板 3 个；与 OpenAPI 的 `implemented` 集合一致（`InfrastructureIntegrationTest` 断言，并断言 52 个操作全部 implemented）。教师端课程/资源/公告/题库/测验页面与学员端注册、课程选课、资源、公告、测验/成绩、留言板页面均调用真实接口，不展示假数据；管理员页面与文件转换/在线预览仍待其他分工，学员端页面路由与菜单已全部接入。
-- 1.3.2 资源元数据、分片上传与公告已进入 ER V4、OpenAPI v1.2.0 和运行时实现；留言板（1.1.6，陈宏宇）已进入 ER V5（`message` 表）、OpenAPI v1.3.0 与运行时实现，仅覆盖一门课程内的主留言、单层回复、分页列表与按权限删除，不含审批、敏感词、点赞、附件或多级嵌套回复。学员端资源区、公告栏与留言板页面已交付；本次仍不含文件转换、LibreOffice 或在线预览。**D4 只完成预研**：其扩展名结论、内容校验/错误码建议已作为资源上传门禁的输入，不代表转换/预览接口或页面已实现。`V4` 已用于资源/公告共享迁移，`V5` 已用于留言板共享迁移，后续共享结构从 `V6` 起编号。
+- 运行时已实现契约全部 **55 个业务接口**：M1 31 个 + M2 资源 12 个、公告 6 个、留言板 3 个、在线预览 3 个；与 OpenAPI 的 `implemented` 集合一致（`InfrastructureIntegrationTest` 断言，并断言 55 个操作全部 implemented）。教师端课程/资源（含预览）/公告/留言管理/题库/测验页面、学员端注册、课程选课、资源（含预览）、公告、测验/成绩、留言板页面，以及管理员端全部课程/题库与组卷/测验与成绩/只读成绩查询页面均调用真实接口，不展示假数据；三角色业务菜单均已接入。
+- 1.3.2 资源元数据、分片上传与公告已进入 ER V4、OpenAPI v1.2.0；留言板（1.1.6，陈宏宇）已进入 ER V5（`message` 表）、OpenAPI v1.3.0，仅覆盖主留言、单层回复、分页与按权限删除，不含审批、敏感词、点赞、附件或多级嵌套回复；1.3.4 在线预览已进入 OpenAPI v1.4.0，不新增数据库表，任务状态在 JVM 内存、PDF/Markdown 缓存与临时文件在磁盘目录。**D4 预研结论已由 1.3.4 正式集成**：`.docx/.pptx` 经 LibreOffice Headless 转 PDF 后由 `pdfjs-dist` 展示，`.md` 经 `markdown-it`+`DOMPurify` 安全渲染，`.doc/.ppt` 不在默认支持范围。部署镜像尚未内置 LibreOffice、Linux/Docker 运行与验收签字仍待完成。`V4` 已用于资源/公告共享迁移，`V5` 已用于留言板共享迁移，后续共享结构从 `V6` 起编号。
 
 ## 目录
 
@@ -40,13 +41,14 @@ docs/
 ├── api/
 │   ├── README.md          # 契约使用说明、实现状态、错误码、校验方式
 │   ├── openapi-v1.yaml    # OpenAPI 3.0.3 契约 v1
-│   └── CHANGELOG.md       # 契约变更记录（D3 初始、v1.1.0、1.3.3、M1 1.3.2、M2 v1.2.0 资源/公告、v1.3.0 留言板）
+│   └── CHANGELOG.md       # 契约变更记录（D3 初始、v1.1.0、1.3.3、M1 1.3.2、M2 v1.2.0 资源/公告、v1.3.0 留言板、v1.4.0 在线预览）
 ├── acceptance/
 │   ├── D3-self-check.md   # D3 技术自检记录（非教师签字）
 │   ├── M1-readiness-checklist.md  # 2026-12-26 M1 开工前逐项落实记录（非教师签字）
 │   ├── M1-exam-grade-system-test.md # 1.3.3 系统测试、缺陷记录与残余风险
 │   ├── M1-course-system-test.md     # 1.3.2 课程/选课与教师端冒烟测试记录
-│   └── M2-resource-announcement-system-test.md # 1.3.2 M2 资源/公告测试与断点续传冒烟
+│   ├── M2-resource-announcement-system-test.md # 1.3.2 M2 资源/公告测试与断点续传冒烟
+│   └── M2-online-preview-system-test.md # 1.3.4 在线预览自动化、真实转换与 HTTP 端到端记录
 ├── engineering/
 │   ├── README.md          # 工程约定（B-01～B-07、C-01～C-05、D 组）
 │   ├── cross-module-course-access.md  # B-05 课程访问最终接口与评审结论

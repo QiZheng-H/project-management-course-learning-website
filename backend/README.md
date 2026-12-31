@@ -1,6 +1,6 @@
 # backend · 后端工程
 
-> **状态：M2 / 1.3.2 资源与公告（黄琦铮，2026-12-27）与课程留言板（陈宏宇，1.1.6 / 2026-12-31，分支 `feat/1.3.2-message-board`，待评审合并）已实现。** 在 PR #8 的 M1 31 个接口上新增课程资源 12 个、课程公告 6 个接口与课程留言板 3 个接口（分页列表、发表/回复、删除）；迁移新增 V4（资源/分片/公告 4 表）与 V5（`message` 1 表）。全量 **60 个自动化测试通过**（新增 `ResourceM2IntegrationTest` 6、`AnnouncementM2IntegrationTest` 3、`MessageBoardIntegrationTest` 5，`InfrastructureIntegrationTest` 增至 6）。前端学员端对应页面已叠加交付；文件转换/在线预览（1.3.4）、管理员页面与独立教师留言管理页等其它 M2 分工不在本分支实现。
+> **状态：M2 业务后端已全部实现并合并到 `main`。** 在 M1 31 个接口上新增课程资源 12 个、课程公告 6 个、课程留言板 3 个与文件在线预览 3 个接口（共 55 个业务操作，OpenAPI v1.4.0）；迁移新增 V4（资源/分片/公告 4 表）与 V5（`message` 1 表）。全量共 **89 个自动化测试方法/参数化用例**：默认执行 86 个通过、3 个可选真实 LibreOffice 转换用例跳过；显式开启 `SPM_REAL_LIBREOFFICE_TEST=true` 后 3 个真实转换用例全部通过。对应前端页面、独立教师留言管理页、管理员端四个业务页面与文件转换/在线预览均已合并交付。
 
 ## 已落地内容
 
@@ -17,9 +17,10 @@
 | 课程留言板 | `com.spm.course` 新增 `MessageController`/`MessageService`：`GET /api/v1/messages?courseId=...` 分页列出主留言（倒序）并内嵌同课程回复（升序），`total` 只统计主留言；`POST /api/v1/messages` 发表主留言或单层回复（`parentId` 必须指向同课程主留言，不支持多级嵌套）；`DELETE /api/v1/messages/{messageId}` 作者本人或课程管理者可删，主留言删除时数据库级联删除回复；作者只取自登录令牌，忽略前端伪造的 `authorId`；内容去空白后 1–1000 字符；列表/发表/回复/删除均按 `CourseAccessService` 校验课程可见性，不可见返回 404 |
 | 测试与成绩 | `com.spm.exam` 实现题库维护与 `.xlsx` 逐行校验导入、比例组卷与快照、测验创建/状态迁移/列表、学员开始或继续答题与幂等交卷、选择题自动评分；`com.spm.grade` 实现答卷列表与批改详情、简答题评分/发布前改分留痕、教师确认发布、学员仅查询本人已发布成绩。`com.spm.course.service.CourseAccessService` 为跨模块只读访问判定（含 `courseTitle` 只读增补） |
 | 统一响应与异常 | `ApiResponse{code,message,data}`；400/401/403/404/405/409/415/422/500 对应非零业务码；错误响应不回显堆栈、SQL、表结构或内部异常，未预期异常只记录带请求 ID 的服务端日志 |
-| 工程配置 | 参数校验、MyBatis-Plus 分页（`DbType.H2`）、审计自动填充、Actuator 健康检查、SpringDoc Swagger（扫描整个应用控制器）、Mapper 通过 `@MapperScan(basePackages = "com.spm", annotationClass = Mapper.class)` 扫描、请求 ID 与日志格式、`application-dev.yml` / `application-prod.yml` |
+| 文件转换与在线预览（1.3.4） | `com.spm.preview` 实现 3 个预览接口、状态机与错误码；`LibreOfficePreviewConverter` 以独立临时目录/用户配置调用 `soffice.com` 将 `.docx/.pptx` 转 PDF，支持超时、取消与进程树清理；`PreviewService` 使用有界线程池、同资源单飞、有限重试与 `QUEUED→CONVERTING→READY/FAILED` 状态；`PdfOutputValidator` 校验 `%PDF-`、`%%EOF`、`startxref`、页数与大小；`PreviewCache` 基于资源 SHA-256/转换器标识的磁盘缓存并防路径穿越；`.md` 由前端安全渲染。预览复用资源下载的课程与发布状态可见性，不新增数据库表/迁移 |
+| 工程配置 | 参数校验、MyBatis-Plus 分页（`DbType.H2`）、审计自动填充、Actuator 健康检查、SpringDoc Swagger（扫描整个应用控制器）、Mapper 通过 `@MapperScan(basePackages = "com.spm", annotationClass = Mapper.class)` 扫描、请求 ID 与日志格式、`app.preview.*` 预览配置、`application-dev.yml` / `application-prod.yml` |
 
-> 题库导入直接使用 Apache POI，不引入 EasyExcel；本轮 M2 资源服务不引入 LibreOffice，文件转换/在线预览属于 1.3.4，仍未实现。
+> 题库导入直接使用 Apache POI，不引入 EasyExcel；文件转换由外部 LibreOffice Headless 进程完成，不增加 JVM 内的 Office 转换库依赖。`.doc/.ppt` 不在默认支持范围；`.md` 不需要转换器。
 
 ## 当前已实现接口（也是运行时 Swagger 展示的全部接口）
 
@@ -74,8 +75,19 @@
 | `POST` | `/api/v1/messages` | 任意已登录角色（须课程可见） | 请求 `courseId`、`content`、可选 `parentId`；201 返回新留言（回复时 `replies` 为空数组）；内容去空白后 1–1000 字符；回复目标不存在/跨课程/为回复或 `parentId` 非正返回 400 / 40001（`parentId` 非数字 400 / 40002）；未知字段与 `authorId` 被忽略，作者只取自登录令牌 |
 | `DELETE` | `/api/v1/messages/{messageId}` | 作者本人，或 `LEAD_TEACHER` / `ADMIN` 等课程管理者 | 物理删除并返回 `{messageId, deleted:true}`；主留言级联删除同课程回复；不存在（含非正 ID）或课程不可见 404 / 40401，非数字路径参数 400 / 40002，可见但非作者且无管理权限 403 / 40301 |
 
+### M2 / 1.3.4 新增接口（3 个，王浩天）
+
+| 方法 | 路径 | 权限 | 说明 |
+|:---|:---|:---|:---|
+| `GET` | `/api/v1/resources/{resourceId}/preview` | 与资源下载同口径（课程可见且资源已发布；教师/管理员可预览未发布资源） | 查询预览状态，无副作用；不存在的资源/不可见统一 404，未就绪 409 / 40902，失败 409 / 40903 并带可重试标记。 |
+| `POST` | `/api/v1/resources/{resourceId}/preview` | 与资源下载同口径 | 发起或加入转换；排队/转换中返回 202，终态或 Markdown 返回 200 READY；资源删除后触发缓存驱逐与任务取消。 |
+| `GET` | `/api/v1/resources/{resourceId}/preview/content` | 与资源下载同口径 | Markdown 返回 `text/markdown; charset=utf-8` 原文（`nosniff`、`private, no-store`、CSP sandbox）；Office 返回 `application/pdf` inline 字节流。未就绪/失败同上，转换器不可用 503 / 50302。 |
+
+- 预览新增错误码：`40902 PREVIEW_NOT_READY`、`40903 PREVIEW_FAILED`、`42202 PREVIEW_UNSUPPORTED_TYPE`、`42203 PREVIEW_SOURCE_INVALID`、`42204 PREVIEW_SOURCE_TOO_LARGE`、`50301 PREVIEW_QUEUE_FULL`、`50302 PREVIEW_CONVERTER_UNAVAILABLE`。预览失败码（如 `PREVIEW_TIMEOUT`、`PREVIEW_CONVERTER_FAILED`、`PREVIEW_OUTPUT_INVALID`）只返回用户安全提示，内部 stderr/路径仅写服务端日志。
+- 预览配置由 `app.preview.*` 映射 `SPM_PREVIEW_*` 环境变量：缓存 `cache-root`、临时 `work-root`、`max-concurrency`、`queue-capacity`、`timeout`、`max-attempts`、`max-source-bytes`、`max-pdf-bytes`、`max-pdf-pages`、`converter-version` 与 `libreoffice-executable`（支持 `SPM_SOFFICE` 回退和 PATH/常见位置探测）。详见 [`application.yml`](src/main/resources/application.yml) 与[根 README 环境变量说明](../README.md#2-准备本地开发环境变量)。
+
 - Swagger UI：`http://localhost:8080/swagger-ui.html`（或 `/swagger-ui/index.html`）；OpenAPI JSON：`http://localhost:8080/v3/api-docs`。
-- 运行时 Swagger 展示契约全部 **52 个业务接口**：M1 31 个 + M2 资源 12 个 + M2 公告 6 个 + M2 留言板 3 个。健康检查 `/actuator/health` 不在 OpenAPI `paths` 中，详见 [OpenAPI v1.3.0](../docs/api/openapi-v1.yaml) 与 [API 说明](../docs/api/README.md)。
+- 运行时 Swagger 展示契约全部 **55 个业务接口**：M1 31 个 + M2 资源 12 个 + M2 公告 6 个 + M2 留言板 3 个 + 1.3.4 在线预览 3 个。健康检查 `/actuator/health` 不在 OpenAPI `paths` 中，详见 [OpenAPI v1.4.0](../docs/api/openapi-v1.yaml) 与 [API 说明](../docs/api/README.md)。
 
 ## 实际包结构
 
@@ -121,7 +133,14 @@ backend/src/main/java/com/spm/
 │   ├── controller/GradeController.java
 │   ├── dto/GradeDtos.java
 │   └── service/GradeService.java
-└── preview/package-info.java      # M2 预留
+├── preview/
+│   ├── controller/PreviewController.java
+│   ├── dto/PreviewDtos.java
+│   ├── config/PreviewProperties.java
+│   ├── converter/OfficePreviewConverter.java、LibreOfficePreviewConverter.java
+│   ├── model/PreviewStatus.java、PreviewRenderMode.java、PreviewFailureCode.java、PreviewConversionException.java
+│   └── service/PreviewService.java、PreviewJob.java、PreviewCache.java、PdfOutputValidator.java
+│                # 1.3.4 在线预览：状态查询/发起/内容、有界队列、LO 进程、PDF 校验与磁盘缓存
 ```
 
 资源文件：
@@ -141,6 +160,9 @@ backend/src/test/
 ├── java/com/spm/auth/AuthFlowIntegrationTest.java、RegistrationIntegrationTest.java
 ├── java/com/spm/course/CourseFlowIntegrationTest.java、AnnouncementM2IntegrationTest.java、MessageBoardIntegrationTest.java
 ├── java/com/spm/resource/ResourceM2IntegrationTest.java
+├── java/com/spm/preview/PreviewIntegrationTest.java、PreviewQueueIntegrationTest.java、FakeOfficePreviewConverter.java
+├── java/com/spm/preview/service/PdfOutputValidatorTest.java、PreviewCacheTest.java
+├── java/com/spm/preview/LibreOfficePreviewConverterRealTest.java（可选真实转换）
 ├── java/com/spm/exam/ExamGradeFlowIntegrationTest.java
 ├── java/com/spm/InfrastructureIntegrationTest.java
 ├── java/com/spm/DatabaseConstraintIntegrationTest.java、ProductionMigrationIsolationTest.java
@@ -181,7 +203,7 @@ cd backend
 sh ./mvnw test
 ```
 
-测试覆盖（共 **60 个**测试方法/参数化用例，`./mvnw test` 2026-12-31 全量通过，0 failure / 0 error / 0 skipped）：D3 的认证纵切、学员自助注册、1.3.3 的 `ExamGradeFlowIntegrationTest` 5 个用例保持通过；`DatabaseConstraintIntegrationTest` 验证 24 张业务表（含 V4 资源/公告 4 表、V5 留言 1 表）与 CHECK 约束；`ProductionMigrationIsolationTest` 验证生产迁移隔离且共享迁移包含 V4、V5；`InfrastructureIntegrationTest` 校验运行时 OpenAPI 的已实现路径集与契约 52 个操作一致、全部为 `implemented`。`CourseFlowIntegrationTest` 7 个集成用例：
+测试覆盖（共 **89 个**测试方法/参数化用例，2026-12-31 主线 `main` 全量通过：默认 86 个执行通过、0 failure / 0 error、3 个可选真实 LibreOffice 用例 skipped；另显式开启 `SPM_REAL_LIBREOFFICE_TEST=true` 实跑 3 个真实转换用例 `Tests run: 3, Failures: 0, Errors: 0, Skipped: 0`）：D3 的认证纵切、学员自助注册、1.3.3 的 `ExamGradeFlowIntegrationTest` 5 个用例保持通过；`DatabaseConstraintIntegrationTest` 验证 24 张业务表（含 V4 资源/公告 4 表、V5 留言 1 表）与 CHECK 约束；`ProductionMigrationIsolationTest` 验证生产迁移隔离且共享迁移包含 V4、V5；`InfrastructureIntegrationTest` 校验运行时 OpenAPI 的已实现路径集与契约 55 个操作一致、全部为 `implemented`。`CourseFlowIntegrationTest` 7 个集成用例：
 
 1. 教师创建课程自动登记为负责人；草稿不对学员可见、非团队教师不可见、管理员可查看全部；更新标题/状态后学员列表同步。
 2. 创建/更新参数校验、重复编码（含大小写）、页码/关键字/状态边界与 401/403/409/400 统一响应。
@@ -204,6 +226,13 @@ M2 留言板新增 `MessageBoardIntegrationTest` 5 个：
 - 未登录/无效令牌 401 / 40101；`courseId`/`content`/`parentId`/分页参数缺失或类型错误 400 / 40002，越界/空白/超长 400 / 40001；1000 字上界允许、1001 字拒绝；未知字段忽略且不落库。
 - 数据库约束：内容去空白 CHECK、同课程复合外键、`author_id` 外键、主留言删除级联删除回复，以及 `(course_id, parent_id, created_at)`、`parent_id`、`author_id` 索引。
 
+1.3.4 在线预览新增测试 29 个（`PreviewIntegrationTest` 6、`PreviewQueueIntegrationTest` 3、`PdfOutputValidatorTest` 9、`PreviewCacheTest` 8、`LibreOfficePreviewConverterRealTest` 3）：
+
+- 预览集成测试覆盖状态查询无副作用、并发/幂等发起（202 排队/转换、终态 200）、Office 转换完成后 PDF inline 内容、Markdown 原文与安全响应头、权限/课程可见性/未发布资源、非法类型/损坏源文件/超限与资源删除后的缓存驱逐/任务取消。
+- 队列测试覆盖有界队列满 `50301`、同资源单飞、可重试错误按 `max-attempts` 重试、超时/失败终态与转换器不可用 `50302`、线程池隔离。
+- PDF 校验与缓存单测覆盖 `%PDF-`、`%%EOF`、`startxref`、页数/大小上限、缓存键与路径穿越拒绝、原子发布、损坏/残留清理与删除驱逐。
+- 可选真实转换测试用本机 LibreOffice `26.2.4.2` 覆盖 `.docx`（3 页）、`.pptx`（5 页）与超时/进程树清理；5 个非法源文件样例在前置校验被拒绝。测试详情与残余限制见[1.3.4 系统测试记录](../docs/acceptance/M2-online-preview-system-test.md)。
+
 既有 `ExamGradeFlowIntegrationTest` 5 个集成用例：
 
 1. 完整闭环：题库查询/新增 → 比例组卷 → 创建并发布测验 → 学员开始答题与交卷 → 教师查看答卷与批改详情 → 简答题评分 → 发布成绩 → 学员查分；验证选择题自动得分、简答题待批改、未发布不可见、审计日志 2 条、试卷快照不受题库编辑/归档影响。
@@ -215,10 +244,10 @@ M2 留言板新增 `MessageBoardIntegrationTest` 5 个：
 ## H2 配置与迁移设计
 
 - **dev 文件库**：`DatabaseConfig` 只装配 dev/prod 数据源；`DatabasePathResolver` 从启动目录向上定位仓库根目录（同时包含 `backend/pom.xml` 与 `frontend/`）。`SPM_DB_PATH` 未设置时为 `仓库根/data/spm`；相对路径按仓库根解析，绝对路径按原值使用。H2 JDBC URL 为 `jdbc:h2:file:<path>;DB_CLOSE_ON_EXIT=FALSE;AUTO_SERVER=FALSE`，单实例使用，无独立端口、无 H2 Console。
-- **配置注入**：`SPM_JWT_SECRET`（至少 32 字节）、`SPM_JWT_TTL_MINUTES`（默认 120）、`SPM_DB_PATH`、`SPM_DB_USERNAME`、`SPM_DB_PASSWORD`、`SPM_STORAGE_ROOT`、`SPM_STORAGE_MAX_FILE_SIZE_BYTES`、`SPM_STORAGE_CHUNK_SIZE_BYTES`、`SPM_STORAGE_ALLOWED_EXTENSIONS`、`SPM_MULTIPART_MAX_FILE_SIZE`、`SPM_MULTIPART_MAX_REQUEST_SIZE` 见 [deploy/.env.example](../deploy/.env.example)。`application-dev.yml` 可按启动目录自动读取可选 `deploy/.env`；操作系统环境变量优先。未配置 JWT 或数据库账号时启动明确失败，仓库中没有真实密钥默认值。资源根目录相对路径按仓库根解析；该目录与 H2 文件一起备份，不对 Nginx 静态暴露。
+- **配置注入**：`SPM_JWT_SECRET`（至少 32 字节）、`SPM_JWT_TTL_MINUTES`（默认 120）、`SPM_DB_PATH`、`SPM_DB_USERNAME`、`SPM_DB_PASSWORD`、`SPM_STORAGE_ROOT`、`SPM_STORAGE_MAX_FILE_SIZE_BYTES`、`SPM_STORAGE_CHUNK_SIZE_BYTES`、`SPM_STORAGE_ALLOWED_EXTENSIONS`、`SPM_MULTIPART_MAX_FILE_SIZE`、`SPM_MULTIPART_MAX_REQUEST_SIZE` 见 [deploy/.env.example](../deploy/.env.example)；预览配置 `SPM_PREVIEW_CACHE_ROOT`、`SPM_PREVIEW_WORK_ROOT`、`SPM_PREVIEW_MAX_CONCURRENCY`、`SPM_PREVIEW_QUEUE_CAPACITY`、`SPM_PREVIEW_TIMEOUT`、`SPM_PREVIEW_MAX_ATTEMPTS`、`SPM_PREVIEW_MAX_SOURCE_BYTES`、`SPM_PREVIEW_MAX_PDF_BYTES`、`SPM_PREVIEW_MAX_PDF_PAGES`、`SPM_PREVIEW_CONVERTER_VERSION`、`SPM_PREVIEW_LIBREOFFICE_EXECUTABLE`（或 `SPM_SOFFICE`）见 [`application.yml`](src/main/resources/application.yml) 与根 README。`application-dev.yml` 可按启动目录自动读取可选 `deploy/.env`；操作系统环境变量优先。未配置 JWT 或数据库账号时启动明确失败，仓库中没有真实密钥默认值。资源根目录及预览缓存/临时目录相对路径按仓库根解析；资源目录与 H2 文件一起备份，不对 Nginx 静态暴露；预览缓存可丢弃重建，但不应对外静态暴露。
 - **资源存储与校验**：内容按 SHA-256 发布到 `SPM_STORAGE_ROOT/blobs/<前2位>/<sha256>`，原始文件名仅清理后展示/下载；分片在 `uploads/<uploadId>/<part>.part`，完整上传后清理；临时文件在 `tmp/`。默认只接受 `.docx/.pptx/.md`，单文件 50 MiB、分片 5 MiB；OOXML 校验 ZIP/必要部件与解压上限，Markdown 校验 UTF-8/NUL，满足 D4 预研对伪装文件、零字节与压缩炸弹的输入门禁。Q-01 未确认，这些值只作为可配置的工程默认值。
 - **test 内存库**：`application-test.yml` 设置 `jdbc:h2:mem:spm_test`，不使用 MySQL 兼容模式；Flyway 加载 V1–V5 与 dev 目录的 V2/V3，测试结束进程退出即释放数据库文件；存储测试由 `@DynamicPropertySource` 指向每个测试类的系统临时目录，`data/` 不产生文件。
-- **prod 隔离**：`application-prod.yml` 只加载 `classpath:db/migration`（当前 V1、V4、V5），不加载演示账号与演示测验；部署必须注入 JWT、H2 文件路径与账号/密码、资源存储目录，并保持后端单实例。仓库已提供 `backend/Dockerfile` 与部署脚本，但生产环境的教师/管理员初始化账号仍需运维流程或后续迁移脚本补充。
+- **prod 隔离**：`application-prod.yml` 只加载 `classpath:db/migration`（当前 V1、V4、V5），不加载演示账号与演示测验；部署必须注入 JWT、H2 文件路径与账号/密码、资源存储目录，并保持后端单实例。Office 预览还要求部署环境提供 LibreOffice Headless 与中文字体，并配置 `SPM_PREVIEW_*` 目录与可执行文件；当前 `backend/Dockerfile` 未包含 LibreOffice，需按[部署说明](../deploy/README.md)扩展镜像或改用裸机环境并实测。生产环境的教师/管理员初始化账号仍需运维流程或后续迁移脚本补充。
 - **版本约定**：`V4` 已用于资源/公告共享迁移，`V5` 已用于课程留言板共享迁移；后续共享结构变更从 `V6` 开始编号，不手改已执行的 V1/V4/V5；V2/V3 继续仅作 dev/test 种子。详细模型见 [ER 文档](../docs/database/ER.md)。
 
 ## 安全与异常实现要点
@@ -233,9 +262,9 @@ M2 留言板新增 `MessageBoardIntegrationTest` 5 个：
 | WBS | 模块 | 包 | 当前状态 | 主责 |
 |:---|:---|:---|:---|:---|
 | 1.3.1 | 用户与权限服务 | `auth`、`user` | 认证纵切已实现；公开学员自助注册已落地（2026-12-26）；其余用户管理等待后续 | 王浩天 |
-| 1.3.2 | 课程与资源服务 | `course`、`resource` | 课程/章节/团队/选课 10 个 M1 接口、资源/分片上传/公告 18 个 M2 接口与留言板 3 个 M2 接口已实现；`CourseAccessService` 矩阵与 14 个 M2 集成用例（资源 6、公告 3、留言板 5）通过；预览（1.3.4）仍由王浩天负责、未实现 | 黄琦铮、陈宏宇 |
+| 1.3.2 | 课程与资源服务 | `course`、`resource` | 课程/章节/团队/选课 10 个 M1 接口、资源/分片上传/公告 18 个 M2 接口与留言板 3 个 M2 接口已实现；`CourseAccessService` 矩阵与 14 个 M2 集成用例（资源 6、公告 3、留言板 5）通过；资源删除事件对接 1.3.4 预览缓存驱逐 | 黄琦铮、陈宏宇 |
 | 1.3.3 | 测试与成绩服务 | `exam`、`grade` | 已实现题库、组卷、测验、答卷、批改、发布与学员查分 17 个接口，成绩仅小测；5 个集成测试通过 | 朱家琦 |
-| 1.3.4 | 文件转换与预览服务 | `preview` | 仅包边界；M2 另行实现 R04 | 王浩天 |
+| 1.3.4 | 文件转换与预览服务 | `preview` | 已实现 3 个预览接口（状态查询/发起/内容），`.docx/.pptx→PDF` 真实 LibreOffice 转换与 `.md` 原文接口；有界队列/单飞/重试/超时/进程树清理/PDF 校验/磁盘缓存；新增 29 个测试（含 3 个可选真实转换，已显式实跑通过）；无新增数据库表 | 王浩天 |
 | 公共底座 | 响应/异常/安全/迁移/文档 | `common`、`config` | D3 已落地 | 王浩天牵头 |
 
 技术依据见[项目启动会纪要暨技术路线决议 v1.3 修订稿](<../deliverables/SPM-8/kickoff/SPM-8 项目启动会纪要暨技术路线决议.md>)与[需求确认记录 v1.1 修订稿](<../deliverables/SPM-8/requirements/SPM-8 需求确认记录.md>)（两修订稿待组会追认，已发布基线为 v1.2 / v1.0）。

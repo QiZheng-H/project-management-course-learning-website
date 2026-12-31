@@ -7,10 +7,10 @@
 
 | 项目 | 当前情况 |
 |:---|:---|
-| 当前阶段 | **学员端四路功能已交付并串成评审分支链（分支 `feat/1.3.2-message-board`，待评审合并）**：在 M2 资源/公告与留言板后端基础上，叠加学员自助注册、课程浏览与选课、课程资源、课程公告、课程留言板页面并统一接入路由/菜单；OpenAPI v1.3.0 共 52/52 操作 `implemented`。文件转换/在线预览（王浩天 1.3.4）、管理员页面、独立教师留言管理页仍未实现，全组 M2 尚未全部完成 |
+| 当前阶段 | **M2 业务功能已全部实现并合并到 `main`**：学员自助注册、课程浏览与选课、课程资源（含在线预览）、课程公告、课程留言板，教师端课程留言管理，管理员端课程/题库/测验/成绩查询，以及文件转换与在线预览均已接入路由与菜单；OpenAPI v1.4.0 共 55/55 操作 `implemented`。生产部署、LibreOffice 运行环境、备份恢复演练、系统验收签字与文档归档仍按 M2 收尾计划推进，不能仅据 55 个接口宣称全组 M2 已验收 |
 | 管理基线 | 已完成第一次周报、第二次周报，并取得教师对 R04、R05、R10、R11 的需求确认。已发布基线为启动会决议 v1.2、需求确认记录 v1.0；2026-12-26 按分工及工时对调、R11 范围核减形成[启动会决议 v1.3 修订稿](<deliverables/SPM-8/kickoff/SPM-8 项目启动会纪要暨技术路线决议.md>)、[需求确认记录 v1.1 修订稿](<deliverables/SPM-8/requirements/SPM-8 需求确认记录.md>)与[成本工作簿修订版](<deliverables/SPM-8/week2/SPM-8 成本计划与挣值跟踪表.xlsx>)，均待组会追认 |
-| 应用代码 | **M1 31 个接口 + 黄琦铮 M2 18 个接口 + 留言板 3 个接口均已实现（共 52）**。后端全量 **60 个测试通过**（资源 6、公告 3、留言板新增 5、契约一致性测试 +1）；前端 `type-check` 与 `build` 通过。教师端已有“课程与教学团队”“资源管理”（SHA-256、分片上传、断点续传/秒传、草稿/发布/撤回、受保护下载）、“公告管理”（草稿/发布/撤回/置顶/归档/删除）页面；学员端已有自助注册、课程浏览/详情/选课、资源区（已发布资源筛选与原文件下载）、公告栏（已发布公告、置顶与详情）、在线测验/成绩和“留言板”页面（我的已选课程、分页列表、发表、单层回复、删除本人留言，作者本人与课程管理者可删），路由与菜单均已接入。仍未实现：文件转换与在线预览（王浩天 1.3.4）、教师端独立留言管理页（教师/管理员复用同一删除接口，按课程管理权限判定）、管理员页面。资源服务采用 V4 迁移，文件内容按 SHA-256 存 `SPM_STORAGE_ROOT`，元数据存 H2；留言板采用 V5 迁移（`message` 表）。系统测试记录见[M2 资源与公告系统测试](docs/acceptance/M2-resource-announcement-system-test.md)、[M1 课程选课系统测试](docs/acceptance/M1-course-system-test.md)与[M1 测验成绩系统测试](docs/acceptance/M1-exam-grade-system-test.md) |
-| D4 预研结论 | **已完成真实转换与渲染**：[LibreOffice 预览预研](docs/research/D4-LibreOffice预览预研.md)。实测 LibreOffice `26.2.4.2`：`.docx`、`.pptx` 可转为可读静态 PDF；`.doc`、`.ppt` 仅 LibreOffice 往返样例，**部分支持**并有退化，真实 MS Office 旧文件待验证；Markdown 路线为 `markdown-it` + `DOMPurify`，本轮只确认路线、未实现页面。后端集成、字体/部署与 Q-01 建议见报告；Linux/Docker 未实测，不能用下载替代在线预览验收 |
+| 应用代码 | **M1 31 个接口 + 黄琦铮 M2 资源/公告 18 个接口 + 留言板 3 个接口 + 文件转换/在线预览 3 个接口均已实现（共 55）**。后端全量 **89 个测试**：默认执行 86 个通过、3 个可选真实 LibreOffice 用例跳过；另显式开启 `SPM_REAL_LIBREOFFICE_TEST=true` 实跑 3 个真实转换用例全部通过。前端 `type-check` 与 `build` 通过（1566 个模块）。教师端已有“课程与教学团队”“资源管理”（SHA-256、分片上传、断点续传/秒传、草稿/发布/撤回、受保护下载与在线预览）、“公告管理”、“课程留言管理”（`/teacher/messages`）页面；学员端已有自助注册、课程浏览/详情/选课、资源区（已发布资源筛选、下载与在线预览）、公告栏、在线测验/成绩和“留言板”页面，路由与菜单均已接入。管理员端已有“全部课程”“题库与组卷”“测验与成绩”“成绩查询”四个真实页面（`/admin/courses`、`/admin/questions`、`/admin/exams`、`/admin/grades`），复用教师/管理员共用接口并按 `ADMIN` 全课程范围工作，成绩查询页为只读。**文件转换与在线预览（王浩天 1.3.4）已实现**：`.docx/.pptx` 经 LibreOffice Headless 转 PDF 后由 `pdfjs-dist` 展示，`.md` 经 `markdown-it` + `DOMPurify` 安全渲染；`.doc/.ppt` 不在默认支持范围。预览缓存与任务状态不建数据库表，资源服务仍采用 V4 迁移、留言板采用 V5 迁移（`message` 表）。系统测试记录见[M2 在线预览系统测试](docs/acceptance/M2-online-preview-system-test.md)、[M2 资源与公告系统测试](docs/acceptance/M2-resource-announcement-system-test.md)、[M1 课程选课系统测试](docs/acceptance/M1-course-system-test.md)与[M1 测验成绩系统测试](docs/acceptance/M1-exam-grade-system-test.md) |
+| D4 预研结论 | **已完成真实转换与渲染，并已由 1.3.4 正式集成**：[LibreOffice 预览预研](docs/research/D4-LibreOffice预览预研.md)。实测 LibreOffice `26.2.4.2`：`.docx`、`.pptx` 可转为可读静态 PDF；`.doc`、`.ppt` 仅 LibreOffice 往返样例，**部分支持**并有退化，真实 MS Office 旧文件待验证；Markdown 路线为 `markdown-it` + `DOMPurify`，现已正式集成。后端集成、字体/部署与 Q-01 建议见报告；Linux/Docker 运行环境未实测，不能用下载替代在线预览验收 |
 | 下一里程碑 | **M1（D14）**：演示核心业务闭环（现场验收包含学员自助注册）；**M2（D28）**：全部功能完成、部署并验收 |
 | 团队与周期 | 4 人 · 28 天 · 2 个 14 天冲刺 · 以敏捷为主、预测为辅的混合型生存期模型 |
 
@@ -53,13 +53,13 @@ SPM 是一个面向课程教学的 B/S 在线学习网站，分为学员端和�
 
 ```text
 .
-├── frontend/                  # Vue 3 + TypeScript + Vite 单页应用（教师课程/资源/公告/题库/测验页面；学员注册/课程选课/资源/公告/测验/成绩/留言板页面）
-├── backend/                   # Spring Boot 3 模块化单体（认证、课程/选课、资源/公告、留言板、题库/组卷/测验/批改/成绩、H2、集成测试）
+├── frontend/                  # Vue 3 + TypeScript + Vite 单页应用（教师课程/资源/公告/题库/测验/留言管理页面；学员注册/课程选课/资源/公告/测验/成绩/留言板页面；管理员课程/题库/测验/成绩页面；PDF/Markdown 在线预览）
+├── backend/                   # Spring Boot 3 模块化单体（认证、课程/选课、资源/公告、留言板、题库/组卷/测验/批改/成绩、文件转换与预览、H2、集成测试）
 ├── deploy/                    # Dockerfile、Nginx（HTTP/HTTPS）、Docker Compose、环境变量模板与备份恢复脚本
 ├── tools/preview-spike/       # D4 可复现样例生成、转换与健壮性实验脚本及小型合成样例（不是 M1 业务代码）
 ├── docs/                      # 工程文档
-│   ├── api/                   # OpenAPI 3 接口契约 v1.3.0（52 个操作全部已实现）
-│   ├── acceptance/            # D3 技术自检、M1 开工前落实记录、M1 课程/成绩与 M2 资源公告系统测试
+│   ├── api/                   # OpenAPI 3 接口契约 v1.4.0（55 个操作全部已实现）
+│   ├── acceptance/            # D3 技术自检、M1 开工前落实记录、M1 课程/成绩、M2 资源公告与在线预览系统测试
 │   ├── engineering/           # 组内工程约定与跨模块课程访问接口约定
 │   ├── database/              # M1/M2 核心 ER 图、表清单、状态机与迁移说明
 │   ├── research/              # D4 资源在线预览预研报告及 5 张精选渲染证据图
@@ -92,13 +92,13 @@ SPM 是一个面向课程教学的 B/S 在线学习网站，分为学员端和�
 | [D3 技术自检记录](docs/acceptance/D3-self-check.md) | 2026-12-17 复测：后端 27 个测试、前端类型检查与构建、临时 H2 文件真实登录/权限/重启持久化、运行时 3 个认证路径；非教师验收签字 |
 | [D4 LibreOffice 预览预研报告](docs/research/D4-LibreOffice预览预研.md) | 真实转换矩阵（退出码、首轮/重复耗时、页数、PDF 大小、保真度）、失败/并发/超时证据、部署依赖与 M2 集成建议、Q-01 回答建议 |
 | [M1 开工前落实记录](docs/acceptance/M1-readiness-checklist.md) | 2026-12-26 对照待确认清单逐项记录已完成项、回归命令与结果、仍需教师/组会追认的事宜 |
-| [API 契约 v1.3.0](docs/api/openapi-v1.yaml) | 52 个操作：**全部已实现**（M1 认证/课程/题库/测验/成绩 31 + M2 资源 12、公告 6、留言板 3）；统一响应、鉴权、分页、错误码、资源分片/秒传、置顶/发布规则、留言板单层回复与删除权限及示例 |
+| [API 契约 v1.4.0](docs/api/openapi-v1.yaml) | 55 个操作：**全部已实现**（M1 认证/课程/题库/测验/成绩 31 + M2 资源 12、公告 6、留言板 3、在线预览 3）；统一响应、鉴权、分页、错误码、资源分片/秒传、置顶/发布规则、留言板单层回复与删除权限、预览状态机及示例 |
 | [ER 图与数据基线](docs/database/ER.md) | Mermaid `erDiagram`、24 张业务表说明（M1 19 + M2 资源/公告 4 + 留言 1）、状态机、组卷比例/导入/分片/留言结构、迁移与边界 |
 | [工程文档导航](<docs/README.md>) | 工程文档索引与编写约定 |
 
 ## 快速开始
 
-> **当前可用范围：M1 全部 31 个接口 + M2 的课程资源/公告 18 个接口 + 留言板 3 个接口（共 52）。** 教师端已有“课程与教学团队”“题库与组卷”“资源管理”（`.docx/.pptx/.md`，SHA-256、分片上传、断点续传/秒传、发布/撤回、受保护下载）、“公告管理”（草稿/发布/撤回/置顶/归档/删除）以及测验/批改/成绩页面；学员端已有自助注册（`/register`）、课程浏览/详情/选课（`/student/courses`）、资源区（`/student/resources`）、公告栏（`/student/announcements`）、在线测验/成绩与“留言板”页面（`/student/message-board`），路由与菜单均已接入。管理员页面、文件转换/在线预览（王浩天 1.3.4）尚未实现；教师端无独立留言管理页，教师/管理员通过学员留言板页面或 API 按课程管理权限删除留言。本地只需 **JDK 17** 与 **Node.js 20+（含 npm）**。H2 2.x 是后端依赖、随进程自动启动并写入仓库根目录 `data/`，资源文件在 `SPM_STORAGE_ROOT`（默认 `data/files`），**无需安装 MySQL/H2、无需 Docker、无需启动数据库容器、无需手动建库**。启动顺序为：后端（首次自动执行 Flyway）→ 前端。
+> **当前可用范围：M1 全部 31 个接口 + M2 的课程资源/公告 18 个接口 + 留言板 3 个接口 + 在线预览 3 个接口（共 55）。** 教师端已有“课程与教学团队”“题库与组卷”“资源管理”（`.docx/.pptx/.md`，SHA-256、分片上传、断点续传/秒传、发布/撤回、受保护下载与在线预览）、“公告管理”、“课程留言管理”（`/teacher/messages`）以及测验/批改/成绩页面；学员端已有自助注册（`/register`）、课程浏览/详情/选课（`/student/courses`）、资源区（`/student/resources`，含在线预览）、公告栏（`/student/announcements`）、在线测验/成绩与“留言板”页面（`/student/message-board`）；管理员端已有课程、题库、测验与成绩查询页面（`/admin/courses`、`/admin/questions`、`/admin/exams`、`/admin/grades`），路由与菜单均已接入。本地基础运行只需 **JDK 17** 与 **Node.js 20+（含 npm）**；**Office（`.docx/.pptx`）在线预览还需要本机或服务器可用的 LibreOffice Headless**（默认自动探测 PATH/常见安装位置，也可用 `SPM_PREVIEW_LIBREOFFICE_EXECUTABLE` 指定 `soffice.com`/`soffice` 绝对路径），Markdown 预览无需 LibreOffice。H2 2.x 是后端依赖、随进程自动启动并写入仓库根目录 `data/`，资源文件在 `SPM_STORAGE_ROOT`（默认 `data/files`），预览缓存与临时工作目录在 `SPM_PREVIEW_CACHE_ROOT` / `SPM_PREVIEW_WORK_ROOT`（默认 `data/preview`、`data/preview-work`），**无需安装 MySQL/H2、无需 Docker、无需启动数据库容器、无需手动建库**。启动顺序为：后端（首次自动执行 Flyway）→ 前端。
 
 ### 1. 检查环境
 
@@ -143,6 +143,7 @@ cp deploy/.env.example deploy/.env
 - `deploy/.env` 仅用于本地开发/演示，已被 `.gitignore` 忽略，**不要提交**。`deploy/.env.example` 中的值只是本地占位，不是生产密钥。
 - 以 `dev` 配置从 `backend/` 或仓库根目录启动时，后端会自动读取 `../deploy/.env` 或 `./deploy/.env`；也可以不创建文件，直接通过操作系统环境变量注入同名变量（环境变量优先）。
 - `SPM_JWT_SECRET` 至少 32 字节；`SPM_DB_PATH=./data/spm` 的相对路径按**仓库根目录**解析；`SPM_DB_USERNAME`、`SPM_DB_PASSWORD` 是本地 H2 文件库的账号/口令，重启须保持一致。`SPM_STORAGE_ROOT=./data/files` 是资源文件本地持久化目录（与 H2 文件一起备份）；该目录不应对 Nginx 静态暴露。可选 `SPM_STORAGE_MAX_FILE_SIZE_BYTES`（默认 52428800、单文件 50 MiB）、`SPM_STORAGE_CHUNK_SIZE_BYTES`（默认 5242880、分片 5 MiB）、`SPM_STORAGE_ALLOWED_EXTENSIONS`（默认 `.docx,.pptx,.md`，Q-01 仍待教师确认）。
+- 预览可选配置：`SPM_PREVIEW_CACHE_ROOT`（默认 `./data/preview`）、`SPM_PREVIEW_WORK_ROOT`（默认 `./data/preview-work`）、`SPM_PREVIEW_MAX_CONCURRENCY`（2）、`SPM_PREVIEW_QUEUE_CAPACITY`（8）、`SPM_PREVIEW_TIMEOUT`（60s）、`SPM_PREVIEW_MAX_ATTEMPTS`（2）、`SPM_PREVIEW_MAX_SOURCE_BYTES`（50 MiB）、`SPM_PREVIEW_MAX_PDF_BYTES`（100 MiB）、`SPM_PREVIEW_MAX_PDF_PAGES`（500）、`SPM_PREVIEW_CONVERTER_VERSION`（默认 `26.2.4`，升级 LibreOffice/字体验证后应调整以失效旧缓存）与 `SPM_PREVIEW_LIBREOFFICE_EXECUTABLE`（留空自动探测，亦可用 `SPM_SOFFICE`）。缓存与临时目录不需要随数据库备份，但应位于受控可写数据盘，不对外静态暴露。
 
 ### 3. 启动后端（终端 A，先启动）
 
@@ -187,7 +188,7 @@ npm run build
 | 前端开发服务器 | `http://localhost:5173`（Vite，端口 `5173`） |
 | 后端 API | `http://localhost:8080`（端口 `8080`） |
 | Actuator 健康检查 | `http://localhost:8080/actuator/health`（公开，返回 `{"status":"UP"}`） |
-| Swagger UI | `http://localhost:8080/swagger-ui.html`（展示已注册的 52 个业务接口） |
+| Swagger UI | `http://localhost:8080/swagger-ui.html`（展示已注册的 55 个业务接口） |
 | OpenAPI JSON（运行时） | `http://localhost:8080/v3/api-docs` |
 | H2 文件数据库 | 仓库根目录 `data/spm.mv.db`；**嵌入式，无独立端口、无管理页面** |
 
@@ -209,9 +210,10 @@ npm run build
 4. 已登录学员直接访问 `/teacher` 会进入 `403` 页面；访问不存在的路径显示 `404` 页面。
 5. 用 `teacher01 / Teacher@123` 登录后，侧栏“课程与教学团队”可用：新建课程草稿、编辑基本信息/发布状态、增改删章节、全量维护教学团队。`V3__exam_demo_seed.sql` 已提供 `SPM-DEMO` 演示课程、3 道题、1 张试卷与 1 场测验，可先直接体验“题库与组卷”和“在线测验/成绩发布”。
 6. “题库与组卷”可选择课程、新增/编辑/归档题目、用 `.xlsx` 批量导入并查看逐行错误、按题量/分值比例组卷。组卷结果会显示试卷编号与固化快照，随后在“在线测验”中填写该课程编号与试卷编号创建测验；完整页面操作说明见[前端说明](frontend/README.md)。
-7. 侧栏“资源管理”可选择课程，上传 `.docx/.pptx/.md`（浏览器计算 SHA-256；按服务端分片上传，可中断后继续，内容已存在时秒传），在列表编辑、下载、发布/撤回、删除。新资源默认草稿，发布后学员 API 才可见并可下载原文件。Word/PPT/Markdown 的**在线预览**由 1.3.4 另行实现，本页只做资源管理与下载。
-8. 侧栏“公告管理”可新建公告草稿、编辑、发布/撤回、置顶/取消置顶、归档与删除；置顶只影响排序，草稿被置顶也不会向学员公开。学员端侧栏“课程资源”“课程公告”已接入：可分别查看已选课程的已发布资源并下载原文件、查看已发布公告与置顶公告及详情；在线预览不在本次范围，仍由 1.3.4 实现。
-9. 学员端侧栏“课程留言板”（`/student/message-board`）从“我的已选课程”下拉选择课程，分页查看主留言及其回复，可发表主留言、对主留言回复、删除本人留言；页面仅对作者本人与管理员显示删除按钮，课程负责人（`LEAD_TEACHER`）等有课程管理权限者的删除权限由后端按 `CourseAccessService` 规则判定并支持（独立教师留言管理页不在本次范围）。作者只由登录令牌决定；非课程可见者访问返回 404，可见但无权限删除他人留言返回 403。
+7. 侧栏“资源管理”可选择课程，上传 `.docx/.pptx/.md`（浏览器计算 SHA-256；按服务端分片上传，可中断后继续，内容已存在时秒传），在列表编辑、下载、预览、发布/撤回、删除。新资源默认草稿，发布后学员 API 才可见并可下载原文件；教师与学员资源列表的“预览”按钮打开在线预览弹窗，`.docx/.pptx` 转 PDF 后按页查看，`.md` 安全渲染，转换失败或超时可下载原文件降级。首次 Office 预览需等待 LibreOffice 冷启动转换（本机实测约十余秒）；若返回“转换服务不可用”之类的提示，请检查 LibreOffice 是否已安装或 `SPM_PREVIEW_LIBREOFFICE_EXECUTABLE` 配置。
+8. 侧栏“公告管理”可新建公告草稿、编辑、发布/撤回、置顶/取消置顶、归档与删除；置顶只影响排序，草稿被置顶也不会向学员公开。学员端侧栏“课程资源”“课程公告”已接入：可分别查看已选课程的已发布资源、在线预览或下载原文件，并查看已发布公告与置顶公告及详情。
+9. 学员端侧栏“课程留言板”（`/student/message-board`）从“我的已选课程”下拉选择课程，分页查看主留言及其回复，可发表主留言、对主留言回复、删除本人留言；作者只由登录令牌决定；非课程可见者访问返回 404，可见但无权限删除他人留言返回 403。教师端侧栏“课程留言管理”（`/teacher/messages`）复用同一套留言查询/删除接口，按教学团队所属课程分页查看主留言与回复并删除有权删除的留言，**不提供发表/回复入口**；删除权限由后端按作者本人或 `CourseAccessService.canManageCourse`（课程负责人、管理员）判定，普通授课教师只能删除本人留言，不能越权删除他人留言。
+10. 用 `admin01 / Admin@123` 登录：应进入 `/admin` 管理员工作台；侧栏“全部课程”“题库与组卷”“测验与成绩”“成绩查询”四个菜单均已开放并指向 `/admin/courses`、`/admin/questions`、`/admin/exams`、`/admin/grades`。全部课程页可查看、创建和编辑全部课程及章节/团队，新建课程不会把管理员伪造成教学团队负责人；题库与组卷页可选择全部课程维护题目、导入与组卷；测验与成绩页可跨课程筛选并进入批改/发布；成绩查询页为只读，不显示“确认发布”按钮，并可按 `PENDING_REVIEW` 筛选待人工批改答卷。
 
 **接口快速验证（Windows PowerShell，先保持后端运行）：**
 
@@ -253,7 +255,8 @@ try { Invoke-RestMethod -Uri 'http://localhost:8080/api/v1/auth/admin/access-che
 - **端口被占用**：`8080` 被占用时先确认占用进程归属；若不能释放，可参考下一条临时改用其它端口。`5173` 被占用时 Vite 会因 `strictPort` 直接报错，请释放端口。H2 不占用任何端口。
 - **确需临时改用其它后端端口**：默认端口和代理目标仍为 `8080`。仅本地排障时可在启动后端的终端设置 `$env:SERVER_PORT='8081'`，并在启动前端的终端设置 `$env:SPM_DEV_PROXY_TARGET='http://localhost:8081'`（详见 [前端说明](frontend/README.md)）；不要同时启动两个后端打开同一个 H2 文件。
 - **前端提示“无法连接服务”**：确认后端已启动且 `http://localhost:8080/actuator/health` 返回 `UP`；开发环境的 `/api` 代理只在 `npm run dev` 时生效，重启一次前端开发服务器。
-- **Swagger 能看到哪些接口**：运行时注册了契约的全部 52 个业务接口（M1 31 + M2 课程资源 12、课程公告 6、课程留言板 3）；健康检查 `/actuator/health` 不在 OpenAPI 列表内。文件转换/在线预览（王浩天 1.3.4）、管理员页面与独立教师留言管理页尚未实现。
+- **Swagger 能看到哪些接口**：运行时注册了契约的全部 55 个业务接口（M1 31 + M2 课程资源 12、课程公告 6、课程留言板 3、在线预览 3）；健康检查 `/actuator/health` 不在 OpenAPI 列表内。
+- **Office 资源点击预览后一直失败**：确认后端运行环境能找到 LibreOffice Headless 可执行文件（默认探测 PATH/常见安装位置，可用 `SPM_PREVIEW_LIBREOFFICE_EXECUTABLE` 显式指定）；查看后端日志中的 `com.spm.preview` 输出与 `SPM_PREVIEW_TIMEOUT` 配置。Markdown 预览不依赖 LibreOffice。`.doc/.ppt` 不在默认支持范围，仍可上传下载原文件。
 - **重置本地演示数据**：仅本地开发可先停止后端，再删除 `data/spm.mv.db`（或 `SPM_DB_PATH` 指向的文件），重新启动后端即可由 Flyway 自动重建；不要删除或提交他人的数据。
 
 ## 里程碑与当前任务
