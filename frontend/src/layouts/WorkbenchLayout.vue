@@ -132,7 +132,7 @@ onMounted(() => {
       <nav class="module-nav" aria-label="角色工作区菜单">
         <div class="module-nav__heading">
           <p class="panel__kicker">WORKSPACE MENU</p>
-          <span class="module-nav__hint">仅可进入已开放页面；M1 标记项为规划菜单，暂不可点击</span>
+          <span class="module-nav__hint">点击菜单进入对应业务页面；未开放能力会标记为“待实现”，暂不可点击</span>
         </div>
         <div class="module-nav__items">
           <template v-for="item in roleMenu" :key="item.key">
@@ -150,7 +150,7 @@ onMounted(() => {
               v-else
               class="module-nav__item is-disabled"
               aria-disabled="true"
-              :title="`${item.description}（M1 待实现）`"
+              :title="`${item.description}（待实现）`"
             >
               <el-icon :size="16"><component :is="item.icon" /></el-icon>
               <span>{{ item.label }}</span>
@@ -237,7 +237,7 @@ onMounted(() => {
           <div class="pending-banner">
             <el-icon :size="18"><Clock /></el-icon>
             <p v-if="pendingCapabilityCount === 0">
-              当前角色的 M1 业务入口已开放，请从上方菜单进入；本页不会展示模拟业务数据。
+              当前角色的已规划业务入口均已开放，请从上方菜单进入；本页不会展示模拟业务数据。
             </p>
             <p v-else>
               当前已开放 {{ availableCapabilityCount }} 项，标记为“待实现”的能力尚未开放；本页不会展示模拟业务数据。
@@ -283,7 +283,7 @@ onMounted(() => {
 
     <footer class="workbench__footer">
       <span>SPM-8 · 软件项目管理在线学习平台</span>
-      <span>SPM-8 · M1 功能迭代 · 当前登录角色：{{ roleDisplay || config.roleLabel }}</span>
+      <span>SPM-8 · 在线学习平台 · 当前登录角色：{{ roleDisplay || config.roleLabel }}</span>
     </footer>
   </div>
 </template>
