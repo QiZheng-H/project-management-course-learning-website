@@ -1,6 +1,6 @@
 # SPM M1/M2 核心数据模型（ER）
 
-> 状态：D1—D3 M1 基线；2026-12-27 M2 / 1.3.2 新增资源与公告 4 表（V4）；2026-12-31 M2 / 1.3.2 留言板（1.1.6）新增课程留言 1 表（V5），已在 H2 2.x + Flyway 上验证
+> 状态：D1—D3 M1 基线；2026-12-27 M2 / 1.3.2 新增资源与公告 4 表（V4）；2026-12-31 M2 / 1.3.2 留言板（1.1.6）新增课程留言 1 表（V5），已在 H2 2.x + Flyway 上验证；2026-12-31 M2 / 1.3.4 在线预览已实现，**不新增数据库表/迁移**（任务状态在 JVM 内存，内容缓存与临时文件在磁盘目录）
 > 依据：[需求确认记录 v1.0](<../../deliverables/SPM-8/requirements/SPM-8 需求确认记录.md>)、[项目启动会纪要暨技术路线决议 v1.2](<../../deliverables/SPM-8/kickoff/SPM-8 项目启动会纪要暨技术路线决议.md>)  
 > 迁移目录：`backend/src/main/resources/db/migration/`、`backend/src/main/resources/db/dev/`
 
@@ -11,9 +11,10 @@
 - M1 核心闭环覆盖：**用户与角色、课程/章节/教学团队、选课、题库与导入、试卷与比例规则、在线小测验、答卷/答案、成绩与发布留痕**。
 - 2026-12-27 的黄琦铮 M2 / 1.3.2 增补：**课程资源、分片上传会话/分片、课程公告** 4 张表（见 2/4/5 节）。资源文件本体存 `SPM_STORAGE_ROOT`，数据库只存元数据与相对 storage_key。
 - 2026-12-31 的留言板（1.1.6，陈宏宇）增补：**课程留言** 1 张表 `message`（V5，见 2/3.5/4/5 节），支持主留言与一层回复、分页查询与按权限物理删除；不建多级回复、审批、敏感词、点赞、附件或独立教师管理表。
+- 2026-12-31 的在线预览（1.3.4，王浩天）增补：复用 `resource` 元数据与 SHA-256 内容寻址文件，不新增表；转换任务状态保存在 JVM 内存，PDF/Markdown 预览缓存与 LibreOffice 临时工作目录分别位于 `SPM_PREVIEW_CACHE_ROOT`、`SPM_PREVIEW_WORK_ROOT`（默认 `./data/preview`、`./data/preview-work`，不属于 Web 静态目录），资源删除/新版本发布时清理旧缓存。
 - 在线测验只有 `CHOICE`（选择题）与 `SHORT_ANSWER`（简答题）两类。选择题可自动评分；简答题只能进入教师人工批改，结构和约束均禁止系统为简答题自动给分。
 - 成绩只针对在线小测验。**不建立期末成绩、加权总评、预警表或字段**。退选课、成绩邮件通知已裁剪，不建对应结构。
-- V1 不含资源/预览表；V4 已新增资源元数据、分片上传与公告表；V5 已新增课程留言表。**文件转换/在线预览（1.3.4）不在本迁移范围**，本模型没有 preview/转换缓存表。
+- V1 不含资源/预览表；V4 已新增资源元数据、分片上传与公告表；V5 已新增课程留言表。**在线预览（1.3.4）复用资源表且不新增迁移，因此本模型仍没有 preview/转换缓存表**；预览缓存不作为数据库事实来源，重启后按需重新转换。
 
 ## 2. Mermaid ER 图
 
@@ -359,7 +360,7 @@ erDiagram
 | 23 | `announcement` | 课程公告 | 公告标题/CLOB 正文/状态/置顶/发布时间/审计 | FK course 级联；CHECK 状态与 `published_at` 成对；索引 course+pinned/status/published |
 | 24 | `message` | 课程留言板 | 课程留言/单层回复：课程、父留言、作者、正文、审计与时间 | FKs `course_id`（级联）、`author_id`（RESTRICT）、复合 `(parent_id, course_id)` → `message(id, course_id)`（级联）；`UNIQUE(id, course_id)`；CHECK 内容去空白后非空；索引 `(course_id, parent_id, created_at)`、`parent_id`、`author_id` |
 
-> `flyway_schema_history` 是 Flyway 自动维护的迁移元数据表，不计入 24 张业务表。当前测试 profile 最终到版本 `5` 且 V1、V2、V3、V4、V5 迁移均成功；`ProductionMigrationIsolationTest` 断言生产位置执行共享的 V1、V4、V5（不含 dev 种子 V2/V3），且包含 V4/V5 新增的 `resource`、`resource_upload_session`、`resource_upload_part`、`announcement`、`message` 表。资源物理文件不是数据库表：`SPM_STORAGE_ROOT/blobs/<sha前2位>/<sha256>` 保存内容，`uploads/<uploadId>/<n>.part` 保存未完成分片。
+> `flyway_schema_history` 是 Flyway 自动维护的迁移元数据表，不计入 24 张业务表。当前测试 profile 最终到版本 `5` 且 V1、V2、V3、V4、V5 迁移均成功；`ProductionMigrationIsolationTest` 断言生产位置执行共享的 V1、V4、V5（不含 dev 种子 V2/V3），且包含 V4/V5 新增的 `resource`、`resource_upload_session`、`resource_upload_part`、`announcement`、`message` 表。资源物理文件不是数据库表：`SPM_STORAGE_ROOT/blobs/<sha前2位>/<sha256>` 保存内容，`uploads/<uploadId>/<n>.part` 保存未完成分片。在线预览不新增表，缓存和转换临时文件也不属于数据库：缓存位于 `SPM_PREVIEW_CACHE_ROOT`（按 `sha256(resourceId|resourceSha256|converterId|pdf-v1)` 隔离），工作目录位于 `SPM_PREVIEW_WORK_ROOT`。
 
 ## 5. 迁移与本地种子数据
 
@@ -373,12 +374,12 @@ erDiagram
 
 - **dev**：`application-dev.yml` 加载 `db/migration` 与 `db/dev`，空文件库首次启动自动到版本 `5`。H2 URL 由 `DatabaseConfig` 依据工作目录和 `SPM_DB_PATH` 生成，默认落点始终是仓库根目录 `data/spm.mv.db`；`data/` 已被 `.gitignore` 忽略。
 - **test**：`application-test.yml` 使用独立内存 H2（`jdbc:h2:mem:spm_test`，非 MySQL 兼容模式），Flyway 同样执行 V1/V2/V3/V4/V5 五份迁移；不读取或写入开发 `data/`（测试资源存储另指 `backend/target/test-files` 或系统临时目录）。
-- **prod**：`application-prod.yml` 只加载 `db/migration`，不会写入演示账号、演示课程或演示测验；JWT、H2 路径/账号/密码、`SPM_STORAGE_ROOT` 由部署环境注入。生产不提供初始化账号，需运维流程或后续迁移补充。V1/V4/V5 的结构表名/字段名已冻结；种子行变化只能新增迁移，不能改写已执行脚本。
-- **后续版本**：`V2`、`V3` 已被 dev/test 专用种子占用，`V4` 已用于 M2 资源/公告，`V5` 已用于课程留言板；后续共享结构变更从 `V6` 起编号。资源/公告表已在 V4、留言板表已在 V5 落地，文件转换/在线预览属于 1.3.4、后续另行迁移，不回填 `V1`。
+- **prod**：`application-prod.yml` 只加载 `db/migration`，不会写入演示账号、演示课程或演示测验；JWT、H2 路径/账号/密码、`SPM_STORAGE_ROOT` 及可选 `SPM_PREVIEW_*` 由部署环境注入。生产不提供初始化账号，需运维流程或后续迁移补充。V1/V4/V5 的结构表名/字段名已冻结；种子行变化只能新增迁移，不能改写已执行脚本。
+- **后续版本**：`V2`、`V3` 已被 dev/test 专用种子占用，`V4` 已用于 M2 资源/公告，`V5` 已用于课程留言板；在线预览（1.3.4）不新增迁移；后续共享结构变更仍从 `V6` 起编号，不回填 `V1`。
 
 ## 6. 明确不进入本模型的内容
 
-- 不建 `preview`、转换缓存表；资源文件本体、分片上传临时文件存本地目录而非数据库，文件转换/在线预览属于 1.3.4，另行设计。
+- 不建 `preview`、转换缓存表：在线预览（1.3.4）的任务状态在 JVM 内存、缓存/临时文件在本地磁盘目录，不作为数据库持久化模型；资源文件本体、分片上传临时文件与预览产物均不存数据库。
 - 不建期末成绩、加权总评、预警规则/名单、平时分项目、总评公式表；`grade` 中的分数仅为一次在线小测验的客观分、主观分与合计。
 - 不建退选审批、补考次数配置、成绩邮件通知或统计汇总表。课程留言仅由 `message` 覆盖主留言与一层回复；不建多级嵌套回复、审批、敏感词、点赞、附件、留言编辑历史或独立教师留言管理表。Q-02（单选/多选/判断、是否允许补考）与 Q-03（比例维度与数值）等细节尚未回填；本基线以 `SINGLE/MULTIPLE` 兼容选择题形态、以 `(exam_id, student_id)` 唯一约束按单次作答建模，任何后续调整须新增迁移并同步契约，不直接修改已执行脚本。
 - 不设计多实例/集群锁、分布式缓存或消息队列；H2 文件数据库只由单后端进程打开。

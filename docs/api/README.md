@@ -1,6 +1,6 @@
 # API 契约（docs/api）
 
-> **状态：v1.3.0（2026-12-31，陈宏宇 M2 / 1.3.2 留言板 1.1.6 MVP 新增；YAML 解析与后端契约一致性测试通过，Redocly 未在本分支重跑）。** 以 [openapi-v1.yaml](openapi-v1.yaml) 为唯一事实来源。当前契约共 **52 个操作**：M1 31 个保持 `implemented`（认证与账户 4 + 课程与选课 4 + 教师课程内容 6 + 1.3.3 在线测验与成绩 17），M2 资源与公告 **18 个**（资源 12 + 公告 6），本次新增 M2 课程留言板 **3 个**（列表、发表/回复、删除），全部 `implemented`。变更记录见 [CHANGELOG.md](CHANGELOG.md)。
+> **状态：v1.4.0（2026-12-31，王浩天 1.3.4 文件转换与在线预览 3 个操作新增；YAML 解析与后端契约一致性测试通过，本版未重跑 Redocly）。** 以 [openapi-v1.yaml](openapi-v1.yaml) 为唯一事实来源。当前契约共 **55 个操作**：M1 31 个保持 `implemented`（认证与账户 4 + 课程与选课 4 + 教师课程内容 6 + 1.3.3 在线测验与成绩 17），M2 资源与公告 **18 个**（资源 12 + 公告 6），课程留言板 **3 个**（列表、发表/回复、删除），本次新增资源在线预览 **3 个**（查询状态、发起转换、读取预览内容），全部 `implemented`。变更记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 文件
 
@@ -8,7 +8,7 @@
 |:---|:---|
 | `openapi-v1.yaml` | OpenAPI 3.0.3 契约：路径、方法、`operationId`、请求/响应 schema、必填/可空、示例、错误响应、鉴权、`x-implementation-status`、`x-required-roles` |
 | `README.md` | 本说明：实现矩阵、约定、错误码、校验方式与边界 |
-| `CHANGELOG.md` | 契约版本变更记录；D3 v1.0.0 → 2026-12-26 v1.1.0（注册、1.3.3 实现同步）→ 2026-12-27 v1.2.0（M2 资源/公告 18 操作）→ 2026-12-31 v1.3.0（M2 留言板 3 操作） |
+| `CHANGELOG.md` | 契约版本变更记录；D3 v1.0.0 → 2026-12-26 v1.1.0（注册、1.3.3 实现同步）→ 2026-12-27 v1.2.0（M2 资源/公告 18 操作）→ 2026-12-31 v1.3.0（M2 留言板 3 操作）→ 2026-12-31 v1.4.0（M2 在线预览 3 操作） |
 
 ## 实现状态矩阵
 
@@ -79,9 +79,17 @@
 | `POST` | `/api/v1/messages` | 任意已登录角色（仅课程可见者） | 发表主留言（`parentId` 省略或 null）或回复同课程的一条主留言（`parentId` 非空，仅一层）；`content` 去首尾空白后 1–1000 字符。作者、审计人一律取自登录令牌，请求中 `authorId` 等未声明字段忽略。父留言不存在/跨课程/本身是回复返回 400 / 40001；成功 201 返回含 `authorDisplayName` 的 `MessageData`；课程不可见 404 |
 | `DELETE` | `/api/v1/messages/{messageId}` | 任意已登录角色（作者本人或课程管理者） | 作者本人可删自己的留言；ADMIN 或本课程负责人（`LEAD_TEACHER`，`CourseAccessService.canManageCourse`）可删本课程任意留言；课程可见但无权限者删他人留言 403 / 40301；留言不存在或课程不可见 404 / 40401。物理删除，主留言级联删除同课程回复；成功返回 `{messageId, deleted:true}` |
 
-此外，`GET /actuator/health` 已由 Actuator 实现并可公开访问（返回 `{"status":"UP"}`），它不在 `/api/v1` 下、不套用业务统一响应体，因此不列入本 OpenAPI 的 `paths`。运行时 SpringDoc 扫描应用控制器（认证与用户、课程与选课、资源与分片上传、公告、课程留言板、题库、测验、成绩），展示**52 个**已注册业务接口，不展示 Actuator 与测试控制器。
+### M2 文件转换与在线预览 1.3.4（王浩天，全部已实现）
 
-> **范围边界：** M1 的 31 个操作、黄琦铮 1.3.2 的 18 个 M2 资源/公告操作与陈宏宇 1.3.2 的 3 个留言板 MVP 操作均已实现（52/52）。前端学员端已包含注册、课程浏览/选课、资源区、公告栏、在线测验/成绩与留言板页面；**文件转换/在线预览（1.3.4，王浩天）与管理员页面仍未实现**；留言板不提供独立教师管理页、多级嵌套回复、审批、敏感词、点赞或附件，教师/管理员复用同一删除接口。不得据 52 个接口宣称全组 M2 完成。R04 的预览目标仍需后续实现，下载仅作为原文件获取，不替代验收要求的在线预览。
+| 方法 | 路径 | 权限 | 说明 |
+|:---|:---|:---|:---|
+| `GET` | `/api/v1/resources/{resourceId}/preview` | 任意已登录角色（与下载相同的数据可见性） | 查询当前用户可见资源的预览状态，无副作用；状态含排队、转换中、就绪（Office PDF / Markdown）、失败；不可见资源 404，不支持的类型 422 / 42202；失败时返回稳定失败码与用户安全提示，不暴露内部路径/命令输出 |
+| `POST` | `/api/v1/resources/{resourceId}/preview` | 任意已登录角色（与下载相同的数据可见性） | 发起或加入同一资源的转换（同资源单飞去重）；排队/转换中返回 202，已是终态或 Markdown 立即返回 200；队列满 503 / 50301；转换器不可用 503 / 50302；源文件无法转换 422 / 42203，超源限制 422 / 42204 |
+| `GET` | `/api/v1/resources/{resourceId}/preview/content` | 任意已登录角色（与下载相同的数据可见性） | 预览就绪后读取内容：Markdown 返回 `text/markdown; charset=utf-8` 原文（`nosniff`、`private, no-store`、`CSP: default-src 'none'; sandbox`）；Office（`.docx/.pptx`）返回 `application/pdf`（inline）。未就绪 409 / 40902，转换失败 409 / 40903；资源不可见 404；不允许缓存被当作公有内容 |
+
+此外，`GET /actuator/health` 已由 Actuator 实现并可公开访问（返回 `{"status":"UP"}`），它不在 `/api/v1` 下、不套用业务统一响应体，因此不列入本 OpenAPI 的 `paths`。运行时 SpringDoc 扫描应用控制器（认证与用户、课程与选课、资源与分片上传、公告、课程留言板、题库、测验、成绩、在线预览），展示**55 个**已注册业务接口，不展示 Actuator 与测试控制器。
+
+> **范围边界：** M1 的 31 个操作、M2 黄琦铮 1.3.2 的 18 个资源/公告操作、陈宏宇 1.3.2 的 3 个留言板 MVP 操作与王浩天 1.3.4 的 3 个文件转换/在线预览操作均已实现（55/55）。前端学员端已包含注册、课程浏览/选课、资源区（含在线预览）、公告栏、在线测验/成绩与留言板页面；教师端包含资源/公告/留言管理、题库/测验与资源在线预览；管理员端包含全部课程、题库与组卷、测验与成绩、只读成绩查询页面。文件转换/在线预览已支持 `.docx/.pptx` 经 LibreOffice Headless 转 PDF 并由 `pdfjs-dist` 按页渲染、`.md` 经 `markdown-it`+`DOMPurify` 安全渲染；`.doc/.ppt` 不在默认支持范围。留言板不提供独立教师管理页、多级嵌套回复、审批、敏感词、点赞或附件，教师/管理员复用同一删除接口。R04 的预览目标已由 1.3.4 实现；真实浏览器交互 E2E、Linux/Docker 内 LibreOffice 运行与生产验收签字仍待完成，不得据接口数量宣称生产验收全部完成。
 
 ## 统一约定
 
@@ -106,11 +114,18 @@
 | 40401 | 404 | 资源不存在或按数据范围不可见 | 是 |
 | 40501 | 405 | HTTP 方法不支持 | 是 |
 | 40901 | 409 | 资源状态或唯一性冲突 | 是（注册用户名重复、课程编码重复、重复选课、删除已发布章节子树、非法测验状态迁移、重复答卷唯一性、已发布后改分、已完成上传会话取消/继续上传分片等） |
+| 40902 | 409 | 预览内容尚未就绪 | 是（`PREVIEW_NOT_READY`：转换排队/进行中或未发起） |
+| 40903 | 409 | 预览转换失败 | 是（`PREVIEW_FAILED`：稳定失败码对应超时、转换器失败、输出无效等，仅返回安全提示） |
 | 41501 | 415 | Content-Type 不支持 | 是 |
 | 42201 | 422 | 业务规则校验失败 | 是（课程章节成环、教学团队缺少负责人或包含非启用 TEACHER 账号、比例无解、超出题目满分、对选择题人工给分、资源超限/非法 OOXML/坏 UTF-8 Markdown、分片缺失或整体 SHA-256 不一致等） |
+| 42202 | 422 | 资源类型不支持在线预览 | 是（`PREVIEW_UNSUPPORTED_TYPE`：仅 `.docx/.pptx/.md`） |
+| 42203 | 422 | 预览源文件无效 | 是（`PREVIEW_SOURCE_INVALID`：源文件不可读/内容校验失败） |
+| 42204 | 422 | 预览源文件超限 | 是（`PREVIEW_SOURCE_TOO_LARGE`：超过 `SPM_PREVIEW_MAX_SOURCE_BYTES`） |
+| 50301 | 503 | 预览转换队列已满 | 是（`PREVIEW_QUEUE_FULL`：有界队列拒绝新任务） |
+| 50302 | 503 | 预览转换器不可用 | 是（`PREVIEW_CONVERTER_UNAVAILABLE`：LibreOffice 未配置或无法启动） |
 | 50001 | 500 | 系统异常（仅通用提示） | 是 |
 
-## 关键业务规则（M1 与 M2 资源/公告/留言板已按契约实现）
+## 关键业务规则（M1 与 M2 资源/公告/留言板/在线预览已按契约实现）
 
 1. **题型与自动评分**：在线小测验只有 `CHOICE`、`SHORT_ANSWER`。`CHOICE` 交卷由服务端自动评分；当前契约按选项集合完全一致整题得满分，否则 0 分，不设部分分（Q-02 后续若确认部分分，须升版契约）。`SHORT_ANSWER` 只能 `PENDING_REVIEW` 或 `MANUALLY_GRADED`，不得自动给分、不得计入可发布总分直到全部批改。
 2. **成绩三态与发布**：`PENDING_REVIEW`（待批改）→ `PENDING_PUBLISH`（待教师确认发布）→ `PUBLISHED`（已发布）。无简答题的小测交卷后直接进入 `PENDING_PUBLISH`，仍不向学员返回成绩。只有教师确认发布（`POST /exams/{examId}/grades/publish`）后，`GET /grades/me` 才返回本人 `PUBLISHED` 记录；未发布记录在列表、计数和字段中均不泄露。发布前改分写审计日志，已发布后禁止直接改分（409）。
@@ -127,7 +142,8 @@
 13. **分片、断点续传与秒传**：初始化携带 fileSize/sha256；同一上传人/课程/文件名/大小/SHA-256/分片配置再次初始化时复用 UPLOADING 会话并返回已有 `uploadedParts`，前端只补缺失分片。分片编号 1..totalParts，服务端校验每片字节数（最后一片为余数）；重复上传同编号幂等覆盖。`complete` 再校验分片齐全、总大小、整体 SHA-256、容器/内容上限，全部通过才合并到 blob 并创建 DRAFT；缺片、哈希失败、非法文件 422 且不留残缺资源。相同 SHA-256/大小/扩展名已有可用 blob 时直接创建新的 DRAFT 资源元数据并复用物理 blob（秒传）；共享 blob 只有最后一个引用删除时才清理。上传会话只允许上传人或 ADMIN 访问，取消/完成状态迁移规则见契约。
 14. **公告发布与置顶**：公告有 DRAFT/PUBLISHED/ARCHIVED；首次发布（或撤回/归档后再次发布）写 `publishedAt`，保留 PUBLISHED 的编辑不刷新它，非 PUBLISHED 时清空；数据库 CHECK 再保证二者成对。`pinned` 只影响排序（pinned DESC，然后按发布时间/更新时间倒序、id 倒序），置顶草稿仍不对学员显示。学员仅见已选且 PUBLISHED 课程的 PUBLISHED 公告，不能借 status 访问草稿/归档；教师/ADMIN 可维护本课程全部公告。删除为物理删除。
 15. **课程留言板（1.1.6）**：留言属于某门课程，作者只取自 JWT 登录主体（`MessageCreateRequest` 无 `authorId` 字段），`created_by`/`updated_by` 同为当前用户。列表与发表仅课程可见者（由 `CourseAccessService` 统一判定，与课程/资源/公告同口径）：ADMIN、本课程教学团队、已选且 PUBLISHED 课程的学员；其他已登录用户统一 404，不泄露课程/留言是否存在，DRAFT 课程对学员不可见。回复仅一层：`parentId` 必须指向同课程主留言，回复本身不能再作为父留言；数据库以 `UNIQUE(id, course_id)` 与复合外键 `(parent_id, course_id)` 双重保证同课程。主留言分页倒序并内嵌全部回复（升序），`total` 仅统计主留言；回复与主留言均展示作者显示名（账号摘要缺失时回退 `用户 #<id>`）。删除：作者本人可删；ADMIN 或课程负责人（`LEAD_TEACHER`，`canManageCourse`）可删本课程任意留言；课程可见但既非作者又无管理权限者 403；不存在或不可见 404。物理删除，主留言删除时同课程回复级联删除。不提供编辑、多级回复、审批、敏感词、点赞、附件或独立教师管理页。
-16. **审计与范围之外**：资源/公告/留言的 `created_by`/`updated_by` 均取当前登录用户；上传会话记录 uploader_id 与 finishedAt，表审计字段不信任前端。不设计期末成绩、加权总评、预警、退选课、邮件通知，也不设计成绩导入、汇总统计、导出。留言板已按 MVP 落地（见第 15 条），**文件转换/在线预览（1.3.4 王浩天）、学员资源区页面/公告栏学员页面（1.1.7 朱文清）仍不在本次范围**；下载原文件只是 R04 的正常能力，不替代必须实现的 Word/PPT/Markdown 在线预览。
+16. **文件转换与在线预览（1.3.4）**：预览入口与下载复用相同的数据范围判定（学员必须已选且课程/资源 PUBLISHED；教师限所属团队；ADMIN 全部），未登录 401、不可见 404。仅支持 `.docx/.pptx` 与 `.md`；Office 文件由真实 LibreOffice Headless 外部进程转换为 PDF（每次独立工作目录/用户配置，超时或取消清理进程树），不引入 JVM 内转换库；转换在有界线程池异步执行，同资源单飞去重，状态 `QUEUED → CONVERTING → READY/FAILED`。输出 PDF 校验 `%PDF-`、`%%EOF`、`startxref`、页数与大小；失败提示不包含服务器路径、命令或 stderr。缓存键含资源 ID、资源 SHA-256、转换器版本与格式版本（`sha256(resourceId|resourceSha256|converterId|pdf-v1)`），缓存与临时目录位于 `SPM_PREVIEW_CACHE_ROOT`/`SPM_PREVIEW_WORK_ROOT`（默认 `./data/preview`、`./data/preview-work`，非 Web 目录）；资源删除或新版本发布驱逐旧缓存。预览不新增数据库表/Flyway 迁移，任务状态在 JVM 内存中，重启后重试；单实例设计，多实例需独立 work-root 或后续外部任务表。`.doc/.ppt` 默认不支持（422/42202），不得把 D4 预研或原文件下载等同于已实现全格式在线预览。Markdown 后端只返回原文和隔离响应头，前端 `markdown-it`（`html:false`）+`DOMPurify` 白名单净化后渲染；PDF 由 `pdfjs-dist` 按页 canvas 渲染，worker 本地打包不依赖 CDN。真实浏览器自动化 E2E 与 Linux/Docker 实际转换未验证，保留为部署前检查项。
+17. **审计与范围之外**：资源/公告/留言的 `created_by`/`updated_by` 均取当前登录用户；上传会话记录 uploader_id 与 finishedAt，表审计字段不信任前端。不设计期末成绩、加权总评、预警、退选课、邮件通知，也不设计成绩导入、汇总统计、导出。留言板已按 MVP 落地（见第 15 条），文件转换/在线预览已按 1.3.4 落地（见第 16 条）；学员资源区页面、公告栏学员页面（1.1.7 朱文清）与管理员四个业务页面均已交付真实接口页面，不再保留待实现业务菜单。下载原文件是 R04 的正常能力，与在线预览并存；`.doc/.ppt` 仍不在默认支持范围。
 
 ## 校验方式与运行时文档
 
@@ -144,6 +160,6 @@ npm exec --yes --package=@redocly/cli@2.94.0 -- redocly lint docs/api/openapi-v1
 - OpenAPI JSON：`http://localhost:8080/v3/api-docs`
 - 健康检查：`http://localhost:8080/actuator/health`
 
-运行时 SpringDoc 包含已注册的 **52 个**业务接口，与 OpenAPI 中 `implemented` 操作一一对应（`InfrastructureIntegrationTest` 断言，并断言 `operationId` 与 `implemented` 标记均为 52、无 `pending` 残留）；`openapi-v1.yaml` 无待实现操作。修改契约须提前 1 天公告并同步前后端代码、测试、ER 与迁移；`V1` 冻结后不可直接手改，后续共享表结构从 `V6` 起编号（`V4` 已用于 M2 资源/公告迁移，`V5` 已用于课程留言板迁移）。
+运行时 SpringDoc 包含已注册的 **55 个**业务接口，与 OpenAPI 中 `implemented` 操作一一对应（`InfrastructureIntegrationTest` 断言，并断言 `operationId` 与 `implemented` 标记均为 55、无 `pending` 残留）；`openapi-v1.yaml` 无待实现操作。修改契约须提前 1 天公告并同步前后端代码、测试、ER 与迁移；`V1` 冻结后不可直接手改，后续共享表结构从 `V6` 起编号（`V4` 已用于 M2 资源/公告迁移，`V5` 已用于课程留言板迁移，1.3.4 预览不新增表）。
 
 详细技术依据见[项目启动会纪要暨技术路线决议 v1.3 修订稿](../../deliverables/SPM-8/kickoff/SPM-8%20项目启动会纪要暨技术路线决议.md) 4.4 节与[需求确认记录 v1.1 修订稿](../../deliverables/SPM-8/requirements/SPM-8%20需求确认记录.md)；两修订稿待组会追认，已发布基线为 v1.2 / v1.0。
