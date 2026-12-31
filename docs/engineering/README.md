@@ -22,8 +22,8 @@
 ## 2. 表归属与迁移规则
 
 - **表归属（只写自己的表）**：1.3.1：`sys_user`、`sys_role`、`sys_user_role`；1.3.2：`course`、`course_chapter`、`course_teaching_team`、`course_enrollment`；1.3.3：`question_import_batch`、`question_import_error`、`question`、`question_option`、`paper`、`paper_ratio_rule`、`paper_question`、`exam`、`exam_attempt`、`attempt_answer`、`grade`、`grading_audit_log`。**模块只写自己的表，跨模块只读走 Service 接口，不直接写对方表、不跨模块 JOIN 后回写。**
-- **迁移已执行不可改**：`backend/src/main/resources/db/migration/V1__init.sql`（19 张业务表与角色字典）和 `backend/src/main/resources/db/dev/V2__dev_seed.sql`（dev/test 演示账号）已执行，不得修改。
-- **新迁移从 V3 起**：由王浩天统一分配版本号（`V3__<desc>.sql`、`V4__...`），同一 PR 只用未分配的号；不得两个人同时认领同一版本。数据库仍为 H2 2.x 文件/内存模式，不引入 MySQL/Redis/消息队列。
+- **迁移已执行不可改**：`backend/src/main/resources/db/migration/V1__init.sql`（19 张业务表与角色字典）、`backend/src/main/resources/db/dev/V2__dev_seed.sql`（dev/test 演示账号）和 `backend/src/main/resources/db/dev/V3__exam_demo_seed.sql`（dev/test 演示课程、题库、试卷与测验）已执行，不得修改。
+- **新迁移从 V4 起**：由王浩天统一分配版本号（`V4__<desc>.sql`、`V5__...`），同一 PR 只用未分配的号；不得两个人同时认领同一版本。数据库仍为 H2 2.x 文件/内存模式，不引入 MySQL/Redis/消息队列。
 - **测试锁死解除**：`DatabaseConstraintIntegrationTest` 改为包含基线表并断言不出现期末/预警/加权表；`ProductionMigrationIsolationTest` 改为断言生产位置只迁移共享脚本、保留基线表且 `sys_user=0`、角色字典为 3；`InfrastructureIntegrationTest` 改为运行时 OpenAPI 已实现路径与契约 `x-implementation-status: implemented` 对齐，并用 `@Hidden` 排除测试支持接口。以后新增接口/迁移无需改这三处旧断言。
 
 ## 3. 错误码、响应与审计
@@ -36,7 +36,7 @@
 
 - 每人本地用 `SPM_DB_PATH` 指定自己的 H2 文件（相对仓库根解析），**不能多人共用 `data/spm.mv.db`**；同一文件只能被一个后端进程打开。
 - 自动化测试固定用独立内存库 `jdbc:h2:mem:spm_test`（`application-test.yml`），不写开发库。
-- **样例数据**：现有 dev/test 种子仅 3 个演示账号。演示用课程/题目/试卷/测验/成绩等样例以“新增 dev 迁移（V3+，仅 `db/dev`）或测试夹具”为准，不改 V2；前端仍在 M1 阶段只展示真实接口数据，不用假数据；联调 mock 统一从 OpenAPI 契约生成（如 Prism/mock server），不各写一份。
+- **样例数据**：现有 dev/test 种子含 3 个演示账号（V2）与 1 门演示课程、题库、试卷、在线测验（V3）。后续演示用样例以“新增 dev 迁移（V4+，仅 `db/dev`）或测试夹具”为准，不改 V2/V3；前端只展示真实接口数据，不用假数据；联调 mock 统一从 OpenAPI 契约生成（如 Prism/mock server），不各写一份。
 
 ## 5. 前端模块化约定
 
@@ -48,7 +48,7 @@
 
 ## 6. 跨模块接口
 
-1.3.3 不直接查 `course`/`course_teaching_team`。课程模块对外提供只读 `CourseAccessService`（接口在 `com.spm.course.service`，由 1.3.2 实现），供 1.3.3 的测验、批改、成绩发布前校验。语义与错误口径见 [跨模块接口提案](cross-module-course-access.md)；该提案在接口落地前由黄琦铮与朱家琦评审确认，联调以实际实现和测试为准。
+1.3.3 业务服务不直接查 `course`/`course_teaching_team`/`course_enrollment`。课程模块对外提供只读 `CourseAccessService`（接口与初始实现位于 `com.spm.course.service`），供 1.3.3 的题库、组卷、测验、批改、成绩发布前校验；1.3.3 另增补 `courseTitle(Long)` 用于成绩列表展示课程名。语义与错误口径见 [跨模块接口提案](cross-module-course-access.md)；初始实现待黄琦铮（1.3.2）评审确认，正式课程模块可替换实现但保持接口语义。
 
 ## 7. 事务、幂等与并发
 
@@ -63,12 +63,12 @@
   - 后端：`cd backend; .\mvnw.cmd test`
   - OpenAPI：`npx --yes @redocly/cli@2.94.0 lint --extends=minimal docs/api/openapi-v1.yaml`
   - 前端：`cd frontend; npm run type-check; npm run build`
-  - 迁移：只改 `V3+`，禁止编辑 V1/V2。
-- DoD：代码合并、编译/测试/类型检查通过、契约/迁移/README 同步、至少 1 人评审、实际人时已记录。本次新增注册测试与接口同步，当前后端全量测试 33 个通过（见验收记录）。
+  - 迁移：只改 `V4+`，禁止编辑 V1/V2/V3。
+- DoD：代码合并、编译/测试/类型检查通过、契约/迁移/README 同步、至少 1 人评审、实际人时已记录。当前后端全量测试 38 个通过（含 1.3.3 的 5 个集成用例，见[系统测试记录](../acceptance/M1-exam-grade-system-test.md)）。
 
 ## 9. 分支、接口变更与合并
 
-- 分支 `feat/<WBS>-<desc>`（本 PR：`feat/spm8-m1-readiness`）；提交信息带 WBS/编号。
+- 分支 `feat/<WBS>-<desc>`（例如 `feat/1.3.3-online-exam-grades`）；提交信息带 WBS/编号。
 - 契约先行：新增/变更接口先更新 `docs/api/openapi-v1.yaml`、`CHANGELOG.md`、`docs/api/README.md`，再改代码与测试；至少提前 1 天在组会/群公告，本 PR 将注册契约与实现一并公告评审。已发布契约路径/字段如需删除或改语义，应升 v2 或评审同意后替换；本次仅新增兼容操作与澄清描述。
 - `main` 始终可构建；至少 1 人评审后合并；不提交 `.env`、H2 数据文件、构建产物、个人临时脚本。
 

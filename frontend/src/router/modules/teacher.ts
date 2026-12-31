@@ -12,6 +12,24 @@ export const teacherModule: RoleRouteModule = {
       component: () => import('@/views/teacher/TeacherWorkbenchView.vue'),
       meta: { requiresAuth: true, roles: ['TEACHER'], title: '教师工作台' },
     },
+    {
+      path: '/teacher/exams',
+      name: 'teacher-exams',
+      component: () => import('@/views/teacher/TeacherExamView.vue'),
+      meta: { requiresAuth: true, roles: ['TEACHER'], title: '在线测验与批阅' },
+    },
+    {
+      path: '/teacher/grade-publish',
+      name: 'teacher-grade-publish',
+      component: () => import('@/views/teacher/TeacherGradeView.vue'),
+      meta: { requiresAuth: true, roles: ['TEACHER'], title: '小测成绩发布' },
+    },
+    {
+      path: '/teacher/grades',
+      name: 'teacher-grades',
+      component: () => import('@/views/teacher/TeacherGradeView.vue'),
+      meta: { requiresAuth: true, roles: ['TEACHER'], title: '小测成绩查询' },
+    },
   ],
   menu: [
     {
@@ -47,8 +65,8 @@ export const teacherModule: RoleRouteModule = {
       order: 40,
       icon: Document,
       description: '组织在线小测验并批改简答题',
-      status: 'pending-m1',
-      plannedRouteName: 'teacher-exams',
+      status: 'available',
+      routeName: 'teacher-exams',
     },
     {
       key: 'teacher-grades',
@@ -56,8 +74,8 @@ export const teacherModule: RoleRouteModule = {
       order: 50,
       icon: Finished,
       description: '确认并发布在线小测成绩',
-      status: 'pending-m1',
-      plannedRouteName: 'teacher-grade-publish',
+      status: 'available',
+      routeName: 'teacher-grade-publish',
     },
     {
       key: 'teacher-grades-query',
@@ -65,8 +83,8 @@ export const teacherModule: RoleRouteModule = {
       order: 60,
       icon: Tickets,
       description: '查看所授课程已发布的小测成绩',
-      status: 'pending-m1',
-      plannedRouteName: 'teacher-grades',
+      status: 'available',
+      routeName: 'teacher-grades',
     },
   ],
 }

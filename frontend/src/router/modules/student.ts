@@ -12,6 +12,18 @@ export const studentModule: RoleRouteModule = {
       component: () => import('@/views/student/StudentWorkbenchView.vue'),
       meta: { requiresAuth: true, roles: ['STUDENT'], title: '学员工作台' },
     },
+    {
+      path: '/student/exams',
+      name: 'student-exam',
+      component: () => import('@/views/student/StudentExamView.vue'),
+      meta: { requiresAuth: true, roles: ['STUDENT'], title: '在线小测验' },
+    },
+    {
+      path: '/student/grades',
+      name: 'student-grades',
+      component: () => import('@/views/student/StudentGradesView.vue'),
+      meta: { requiresAuth: true, roles: ['STUDENT'], title: '我的小测成绩' },
+    },
   ],
   menu: [
     {
@@ -34,12 +46,12 @@ export const studentModule: RoleRouteModule = {
     },
     {
       key: 'student-learning',
-      label: '在线学习与测验',
+      label: '在线小测验',
       order: 30,
       icon: Notebook,
       description: '学习课程内容并参加在线小测验',
-      status: 'pending-m1',
-      plannedRouteName: 'student-exam',
+      status: 'available',
+      routeName: 'student-exam',
     },
     {
       key: 'student-grades',
@@ -47,8 +59,8 @@ export const studentModule: RoleRouteModule = {
       order: 40,
       icon: Tickets,
       description: '查看教师确认发布后的小测成绩',
-      status: 'pending-m1',
-      plannedRouteName: 'student-grades',
+      status: 'available',
+      routeName: 'student-grades',
     },
   ],
 }

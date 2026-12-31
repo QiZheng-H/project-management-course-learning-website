@@ -7,9 +7,9 @@
 
 | 项目 | 当前情况 |
 |:---|:---|
-| 当前阶段 | 技术奠基与预研收口（D1—D4）；M1 开工前约定清理（2026-12-26），核心业务功能尚未实现 |
+| 当前阶段 | **M1 迭代中**：1.3.3 在线测验与成绩模块（题库、组卷、测验、答卷、批改、发布、学员查分）已完成实现与自测，待在功能分支评审合并；课程与选课、教师课程内容仍为 M1 待实现 |
 | 管理基线 | 已完成第一次周报、第二次周报，并取得教师对 R04、R05、R10、R11 的需求确认。已发布基线为启动会决议 v1.2、需求确认记录 v1.0；2026-12-26 按分工及工时对调、R11 范围核减形成[启动会决议 v1.3 修订稿](<deliverables/SPM-8/kickoff/SPM-8 项目启动会纪要暨技术路线决议.md>)、[需求确认记录 v1.1 修订稿](<deliverables/SPM-8/requirements/SPM-8 需求确认记录.md>)与[成本工作簿修订版](<deliverables/SPM-8/week2/SPM-8 成本计划与挣值跟踪表.xlsx>)，均待组会追认 |
-| 应用代码 | **D3 可运行骨架已通过技术自检**：[D3 自检记录](docs/acceptance/D3-self-check.md) 复测后端 27 个测试、前端类型检查/构建与临时 H2 文件上的真实登录、权限、重启持久化。**2026-12-26 增量**：后端新增学员自助注册 `POST /api/v1/auth/register` 并开放 Mapper/SpringDoc 扫描，全量 **33 个测试通过**；前端按学员/教师/管理员拆分路由与菜单模块，待实现菜单如实标注不可点，尚未新增注册页面；其余 M1 业务接口仍为 **M1 待实现**。详见[M1 开工前落实记录](docs/acceptance/M1-readiness-checklist.md) |
+| 应用代码 | **1.3.3 在线测验与成绩模块已实现**：新增 17 个业务接口（题库与组卷 7、在线测验与答卷 5、教师批改与发布 4、学员查分 1），操作类接口均做课程范围与角色校验；选择题自动评分、简答题人工批改、发布后学员才可查、改分与发布留痕。后端全量 **38 个测试通过**（本模块 5 个集成测试），前端 `type-check` 与 `build` 通过；学员端新增在线测验、小测成绩页面，教师端新增在线测验、批改、成绩发布页面。部署侧新增 Dockerfile、Nginx 与 Compose（HTTP/HTTPS）及备份恢复脚本，未启动 Docker 实测。D3 骨架、自助注册与既有 33 个测试保持通过；课程与选课、教师课程内容共 10 个操作仍为 M1 待实现。系统测试与缺陷记录见[M1 测验成绩系统测试记录](docs/acceptance/M1-exam-grade-system-test.md) |
 | D4 预研结论 | **已完成真实转换与渲染**：[LibreOffice 预览预研](docs/research/D4-LibreOffice预览预研.md)。实测 LibreOffice `26.2.4.2`：`.docx`、`.pptx` 可转为可读静态 PDF；`.doc`、`.ppt` 仅 LibreOffice 往返样例，**部分支持**并有退化，真实 MS Office 旧文件待验证；Markdown 路线为 `markdown-it` + `DOMPurify`，本轮只确认路线、未实现页面。后端集成、字体/部署与 Q-01 建议见报告；Linux/Docker 未实测，不能用下载替代在线预览验收 |
 | 下一里程碑 | **M1（D14）**：演示核心业务闭环（现场验收包含学员自助注册）；**M2（D28）**：全部功能完成、部署并验收 |
 | 团队与周期 | 4 人 · 28 天 · 2 个 14 天冲刺 · 以敏捷为主、预测为辅的混合型生存期模型 |
@@ -53,13 +53,13 @@ SPM 是一个面向课程教学的 B/S 在线学习网站，分为学员端和�
 
 ```text
 .
-├── frontend/                  # Vue 3 + TypeScript + Vite 单页应用骨架（登录、角色工作台、分模块路由/菜单、403/404）
-├── backend/                   # Spring Boot 3 模块化单体骨架（登录/当前用户/自助注册、Flyway、H2 文件库、测试）
-├── deploy/                    # 本地环境变量模板；完整容器编排与 Nginx 配置计划于 W3 补齐
+├── frontend/                  # Vue 3 + TypeScript + Vite 单页应用（登录、角色工作台、在线测验与成绩页面、403/404）
+├── backend/                   # Spring Boot 3 模块化单体（认证、题库/组卷/测验/批改/成绩、Flyway、H2、集成测试）
+├── deploy/                    # Dockerfile、Nginx（HTTP/HTTPS）、Docker Compose、环境变量模板与备份恢复脚本
 ├── tools/preview-spike/       # D4 可复现样例生成、转换与健壮性实验脚本及小型合成样例（不是 M1 业务代码）
 ├── docs/                      # 工程文档
-│   ├── api/                   # OpenAPI 3 接口契约（4 个已实现操作 + 27 个 M1 待实现操作）
-│   ├── acceptance/            # D3 技术自检记录、M1 开工前落实记录
+│   ├── api/                   # OpenAPI 3 接口契约（21 个已实现操作 + 10 个 M1 待实现操作）
+│   ├── acceptance/            # D3 技术自检、M1 开工前落实记录、1.3.3 系统测试与缺陷记录
 │   ├── engineering/           # 组内工程约定与跨模块课程访问接口提案
 │   ├── database/              # M1 核心 ER 图、表清单、状态机与迁移说明
 │   ├── research/              # D4 资源在线预览预研报告及 5 张精选渲染证据图
@@ -92,13 +92,13 @@ SPM 是一个面向课程教学的 B/S 在线学习网站，分为学员端和�
 | [D3 技术自检记录](docs/acceptance/D3-self-check.md) | 2026-12-17 复测：后端 27 个测试、前端类型检查与构建、临时 H2 文件真实登录/权限/重启持久化、运行时 3 个认证路径；非教师验收签字 |
 | [D4 LibreOffice 预览预研报告](docs/research/D4-LibreOffice预览预研.md) | 真实转换矩阵（退出码、首轮/重复耗时、页数、PDF 大小、保真度）、失败/并发/超时证据、部署依赖与 M2 集成建议、Q-01 回答建议 |
 | [M1 开工前落实记录](docs/acceptance/M1-readiness-checklist.md) | 2026-12-26 对照待确认清单逐项记录已完成项、回归命令与结果、仍需教师/组会追认的事宜 |
-| [API 契约 v1](docs/api/openapi-v1.yaml) | 31 个操作：4 个已实现（注册、登录、当前用户、管理员权限探针）、27 个 M1 待实现；统一响应、鉴权、分页、错误码、评分/发布规则与示例 |
+| [API 契约 v1](docs/api/openapi-v1.yaml) | 31 个操作：21 个已实现（认证与账户 4 个 + 在线测验与成绩 17 个）、10 个 M1 待实现（课程与选课 4 个、教师课程内容 6 个）；统一响应、鉴权、分页、错误码、评分/发布规则与示例 |
 | [ER 图与数据基线](docs/database/ER.md) | Mermaid `erDiagram`、19 张业务表说明、成绩状态机、组卷比例与导入结构、迁移与边界 |
 | [工程文档导航](<docs/README.md>) | 工程文档索引与编写约定 |
 
 ## 快速开始
 
-> **当前可用范围：D3 可运行骨架 + 学员自助注册 API（2026-12-26）；M1 核心业务接口仍待实现，前端尚无注册页面。** 本地只需 **JDK 17** 与 **Node.js 20+（含 npm）**。H2 2.x 是后端依赖、随进程自动启动并写入仓库根目录 `data/`，**无需安装 MySQL/H2、无需 Docker、无需启动数据库容器、无需手动建库**。启动顺序为：后端（首次自动执行 Flyway）→ 前端。
+> **当前可用范围：认证与账户、学员自助注册、在线测验与成绩全流程（题库 → 组卷 → 测验 → 作答 → 批改 → 发布 → 学员查分）。** 课程浏览/选课与教师课程内容页面仍为 M1 待实现。本地只需 **JDK 17** 与 **Node.js 20+（含 npm）**。H2 2.x 是后端依赖、随进程自动启动并写入仓库根目录 `data/`，**无需安装 MySQL/H2、无需 Docker、无需启动数据库容器、无需手动建库**。启动顺序为：后端（首次自动执行 Flyway）→ 前端。
 
 ### 1. 检查环境
 
@@ -160,7 +160,7 @@ cd backend
 sh ./mvnw spring-boot:run
 ```
 
-首次启动会自动创建 `data/spm.mv.db` 并执行 Flyway：`V1__init.sql`（19 张业务表与角色字典）→ `V2__dev_seed.sql`（仅 dev/test 的演示账号）。日志出现 `Started SpmApplication`、`Successfully applied 2 migrations` 即就绪。**启动命令需在 `backend/` 目录执行**（或通过环境变量显式提供全部配置）。
+首次启动会自动创建 `data/spm.mv.db` 并执行 Flyway：`V1__init.sql`（19 张业务表与角色字典）→ `V2__dev_seed.sql`（仅 dev/test 的演示账号）→ `V3__exam_demo_seed.sql`（仅 dev/test 的演示课程、题库、试卷与在线测验）。日志出现 `Started SpmApplication`、`Successfully applied 3 migrations` 即就绪。**启动命令需在 `backend/` 目录执行**（或通过环境变量显式提供全部配置）。
 
 ### 4. 启动前端（终端 B）
 
@@ -187,7 +187,7 @@ npm run build
 | 前端开发服务器 | `http://localhost:5173`（Vite，端口 `5173`） |
 | 后端 API | `http://localhost:8080`（端口 `8080`） |
 | Actuator 健康检查 | `http://localhost:8080/actuator/health`（公开，返回 `{"status":"UP"}`） |
-| Swagger UI | `http://localhost:8080/swagger-ui.html`（只展示已实现的 4 个认证接口） |
+| Swagger UI | `http://localhost:8080/swagger-ui.html`（展示已注册的 21 个业务接口；课程接口尚未注册） |
 | OpenAPI JSON（运行时） | `http://localhost:8080/v3/api-docs` |
 | H2 文件数据库 | 仓库根目录 `data/spm.mv.db`；**嵌入式，无独立端口、无管理页面** |
 
@@ -207,7 +207,7 @@ npm run build
 2. 按 `F5` 刷新：`sessionStorage` 中的令牌仍有效，路由守卫经 `/auth/me` 校验后仍显示同一学员与角色。
 3. 点击“退出登录”回到 `/login`；此时直接访问 `http://localhost:5173/student` 应被路由守卫拦截并跳回登录页。再用 `teacher01 / Teacher@123` 登录，应进入 `/teacher` 教师工作台并显示 `TEACHER`。
 4. 已登录学员直接访问 `/teacher` 会进入 `403` 页面；访问不存在的路径显示 `404` 页面。
-5. 观察工作台“后续业务能力”区域：课程、选课、题库、组卷、测验、批改与成绩均明确标注“M1 待实现”，没有假数据，也不应在当前版本调用。
+5. 用 `student01 / Student@123` 登录后可进入“在线测验”完成演示小测（`V3__exam_demo_seed.sql` 提供的“项目范围与进度小测”），在“小测成绩”查看教师发布后的结果；用 `teacher01 / Teacher@123` 登录后可在“在线测验”“答卷批改”“成绩发布”查看同一份演示数据。课程浏览、选课与教师课程内容仍标注“M1 待实现”，没有假数据。
 
 **接口快速验证（Windows PowerShell，先保持后端运行）：**
 
@@ -249,7 +249,7 @@ try { Invoke-RestMethod -Uri 'http://localhost:8080/api/v1/auth/admin/access-che
 - **端口被占用**：`8080` 被占用时先确认占用进程归属；若不能释放，可参考下一条临时改用其它端口。`5173` 被占用时 Vite 会因 `strictPort` 直接报错，请释放端口。H2 不占用任何端口。
 - **确需临时改用其它后端端口**：默认端口和代理目标仍为 `8080`。仅本地排障时可在启动后端的终端设置 `$env:SERVER_PORT='8081'`，并在启动前端的终端设置 `$env:SPM_DEV_PROXY_TARGET='http://localhost:8081'`（详见 [前端说明](frontend/README.md)）；不要同时启动两个后端打开同一个 H2 文件。
 - **前端提示“无法连接服务”**：确认后端已启动且 `http://localhost:8080/actuator/health` 返回 `UP`；开发环境的 `/api` 代理只在 `npm run dev` 时生效，重启一次前端开发服务器。
-- **为什么 Swagger 只有认证接口**：运行时目前只编码实现了健康检查、登录、当前用户、管理员权限探针和学员自助注册。M1 其余接口仅完成契约，全部在契约和标签中标为“M1 待实现”，不在运行时 Swagger 中冒充已实现。
+- **为什么 Swagger 里看不到课程接口**：运行时已实现健康检查、认证与账户 4 个接口，以及在线测验与成绩模块 17 个接口；课程与选课、教师课程内容共 10 个操作只有契约，仍标为“M1 待实现”，未在运行时注册。
 - **重置本地演示数据**：仅本地开发可先停止后端，再删除 `data/spm.mv.db`（或 `SPM_DB_PATH` 指向的文件），重新启动后端即可由 Flyway 自动重建；不要删除或提交他人的数据。
 
 ## 里程碑与当前任务
